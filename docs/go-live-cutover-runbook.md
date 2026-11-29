@@ -10,8 +10,8 @@ These can be done in any order, but all of them must be done before step 3.
 |---|---|---|---|
 | P1 | **Mail first.** Add an A record `mail.hellobluecave.com → 195.29.178.13` and point MX at `mail.hellobluecave.com` instead of the apex. Wait out the old MX TTL. | Alen | Webmail sends and receives, and `dig MX hellobluecave.com` shows `mail.hellobluecave.com` |
 | P2 | **Resend domain.** In Resend, add the domain `hellobluecave.com`. Alen adds the records Resend shows: the SPF `include:` (merged into the existing SPF record, never a second one), the DKIM records, and DMARC `v=DMARC1; p=none; rua=mailto:<staff address>`. | Luka + Alen | Resend shows the domain as Verified |
-| P3 | **Netlify env (Production)**: `EMAIL_FROM=bookings@hellobluecave.com` (or `info@`, Q23), `EMAIL_SENDING=on`, and `EMAIL_DAILY_CAP` if the Resend plan isn't the free one. | Luka | The test booking in step 5 arrives from the new address |
-| P4 | **Turnstile (W2-F).** In a free Cloudflare account: Turnstile → Add site, hostnames `hellobluecave.com`, `www.hellobluecave.com`, `hello-blue-cave.netlify.app`. Set `PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in Netlify, then redeploy (the site key is inlined at build time). | Luka | The contact and charter forms show the widget and still send |
+| P3 | **Netlify env (Production)**: `EMAIL_FROM=bookings@hellobluecave.com` (or `info@`, Q23), `EMAIL_SENDING=on`. On a paid Resend plan, raise `EMAIL_DAILY_CAP` (default 85). Previews share the Resend account: with `EMAIL_TEST_RECIPIENT` set for Deploy Previews they get `EMAIL_PREVIEW_DAILY_CAP` (default 10) on top, so keep the two under the plan's daily limit. | Luka | The test booking in step 5 arrives from the new address |
+| P4 | **Turnstile (W2-F).** In a free Cloudflare account: Turnstile → Add site, hostnames `hellobluecave.com`, `www.hellobluecave.com`, `hello-blue-cave.netlify.app`. Set `PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in Netlify **scoped to Production only**, then redeploy (the site key is inlined at build time). Deploy previews (`deploy-preview-N--hello-blue-cave.netlify.app`) aren't subdomains of the site's hostname, so the real widget fails there: leave the keys unset for previews, or give previews Cloudflare's test keys (site `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`). | Luka | The contact and charter forms show the widget and still send on production |
 | P5 | **Redirects on a preview.** Open a deploy preview of the branch with the W2-A rules, then run `node scripts/check-redirects.mjs https://deploy-preview-<n>--hello-blue-cave.netlify.app` | Luka | `77/77 redirects OK` |
 | P6 | Agree whether WordPress stays up read-only after the move (Q23) and take a final export of it | Luka + Alen | Export saved |
 
@@ -34,7 +34,11 @@ These can be done in any order, but all of them must be done before step 3.
 
 ## Rollback
 
-Put the apex A and `www` records back to their old values. Mail is unaffected because P1 moved it to `mail.` first. In Netlify, set `PUBLIC_SITE_URL` back to `https://hello-blue-cave.netlify.app` and redeploy, so canonicals point at the working host again.
+1. Put the apex A and `www` records back to their old values. Mail is unaffected because P1 moved it to `mail.` first.
+2. In Netlify, Domain management: remove `hellobluecave.com` (or at least stop it being primary), so Netlify stops redirecting `hello-blue-cave.netlify.app` to it. Otherwise the new site, `/admin` included, is unreachable on every host.
+3. If step 5 added the forced `https://hello-blue-cave.netlify.app/* … 301!` rule to `public/_redirects`, remove it.
+4. Set `PUBLIC_SITE_URL` back to `https://hello-blue-cave.netlify.app` and redeploy, so canonicals point at the working host again.
+5. Check that `https://hello-blue-cave.netlify.app/admin/` answers 303 (login) and the home page 200.
 
 ## Still open before the day
 

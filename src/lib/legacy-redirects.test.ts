@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getAllTours } from './tours';
 import { getAllDestinations } from './destinations';
@@ -55,6 +55,25 @@ describe('public/_redirects', () => {
 				continue;
 			}
 			expect(livePages.has(path), `line ${r.line}: ${r.from}`).toBe(false);
+		}
+	});
+
+	it('never matches a live page or a site section with a splat or placeholder rule', () => {
+		// The top-level sections of src/pages, the server-rendered ones (/book/, /booking/, /admin/, /api/) included.
+		const sections = readdirSync(new URL('../pages', import.meta.url), { withFileTypes: true })
+			.filter((entry) => entry.isDirectory())
+			.map((entry) => entry.name);
+		// Every route in src/pages, a [param] standing for any one segment ("x").
+		const routes = (readdirSync(new URL('../pages', import.meta.url), { recursive: true }) as string[])
+			.filter((file) => /\.(astro|ts)$/.test(file) && !file.endsWith('.test.ts'))
+			.map((file) => `/${file.replace(/\.(astro|ts)$/, '').replace(/(^|\/)index$/, '').replace(/\[[^\]]+\]/g, 'x')}/`.replace(/\/+/g, '/'));
+		expect(routes).toContain('/booking/pay/');
+		const realPaths = [...livePages, ...routes];
+		for (const r of rules.filter((rule) => /[*:]/.test(rule.from))) {
+			const pattern = r.from.replace(/\*$/, '.*').replace(/:[a-z]+/g, '[^/]+');
+			const re = new RegExp(`^${pattern}/?$`);
+			expect(realPaths.filter((path) => re.test(path)), `line ${r.line}: ${r.from}`).toEqual([]);
+			expect(sections.includes(r.from.split('/')[1]), `line ${r.line}: ${r.from} starts inside a site section`).toBe(false);
 		}
 	});
 

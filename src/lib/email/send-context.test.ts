@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const limit = vi.hoisted(() => ({ ok: true }));
-vi.mock('../rate-limit', () => ({ checkGlobalLimit: vi.fn(async () => ({ ok: limit.ok })) }));
+const limit = vi.hoisted(() => ({ result: { ok: true } as { ok: true; release?: () => Promise<void> } | { ok: false; reason: 'over' | 'contended' | 'unavailable' } }));
+vi.mock('../rate-limit', () => ({ reserveGlobalLimit: vi.fn(async () => limit.result) }));
 
 import { emailDailyCap, emailSendingOn, previewTestRecipient, sendEmail, type EmailMessage } from './send';
 import { resetMemoryStore } from '../bookings/store';
@@ -14,7 +14,7 @@ function resendReply(status: number, headers: Record<string, string> = {}) {
 
 beforeEach(() => {
 	resetMemoryStore();
-	limit.ok = true;
+	limit.result = { ok: true };
 });
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -83,20 +83,51 @@ describe('Resend limits (W2-D)', () => {
 	});
 
 	it('keeps the email in the outbox, not sent, past the daily cap', async () => {
-		limit.ok = false;
+		limit.result = { ok: false, reason: 'over' };
 		const fetchMock = vi.fn(async () => resendReply(200));
 		vi.stubGlobal('fetch', fetchMock);
 		const sent = await sendEmail(message);
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(sent.delivery).toBe('failed');
-		expect(sent.deliveryError).toContain('daily email cap (90');
+		expect(sent.deliveryError).toContain('daily email cap (85, EMAIL_DAILY_CAP)');
 	});
 
-	it('reads EMAIL_DAILY_CAP, falling back to 90', () => {
-		expect(emailDailyCap()).toBe(90);
+	it('counts a lost race as a hit (strict cap), but sends when the limiter cannot run', async () => {
+		const fetchMock = vi.fn(async () => resendReply(200));
+		vi.stubGlobal('fetch', fetchMock);
+		limit.result = { ok: false, reason: 'contended' };
+		expect((await sendEmail(message)).delivery).toBe('failed');
+		limit.result = { ok: false, reason: 'unavailable' };
+		expect((await sendEmail(message)).delivery).toBe('sent');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not retry a 429 for the daily quota', async () => {
+		const fetchMock = vi.fn(async () => new Response(JSON.stringify({ name: 'daily_quota_exceeded', message: 'quota' }), { status: 429, headers: { 'retry-after': '0.01' } }));
+		vi.stubGlobal('fetch', fetchMock);
+		expect((await sendEmail(message)).delivery).toBe('failed');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('reads EMAIL_DAILY_CAP as a whole number only, falling back to 85; 0 sends nothing', async () => {
+		expect(emailDailyCap()).toBe(85);
 		vi.stubEnv('EMAIL_DAILY_CAP', '2900');
 		expect(emailDailyCap()).toBe(2900);
-		vi.stubEnv('EMAIL_DAILY_CAP', 'lots');
-		expect(emailDailyCap()).toBe(90);
+		for (const bad of ['2,900', '1e3', '1.5k', 'lots', '-5']) {
+			vi.stubEnv('EMAIL_DAILY_CAP', bad);
+			expect(emailDailyCap(), bad).toBe(85);
+		}
+		vi.stubEnv('EMAIL_DAILY_CAP', '0');
+		const fetchMock = vi.fn(async () => resendReply(200));
+		vi.stubGlobal('fetch', fetchMock);
+		expect((await sendEmail(message)).delivery).toBe('failed');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('gives deploy previews their own small cap, EMAIL_PREVIEW_DAILY_CAP (default 10)', () => {
+		vi.stubEnv('CONTEXT', 'deploy-preview');
+		expect(emailDailyCap()).toBe(10);
+		vi.stubEnv('EMAIL_PREVIEW_DAILY_CAP', '3');
+		expect(emailDailyCap()).toBe(3);
 	});
 });
