@@ -23,12 +23,12 @@ export const PHOTO = {
 	},
 	blueLagoon: {
 		id: 'blueLagoon',
-		alt: 'Aerial view of Blue Lagoon at Budikovac',
+		alt: 'Aerial view of a turquoise lagoon with anchored boats', // C7: which lagoon is open (Q16)
 		color: '#3a8fa8',
 	},
 	blueLagoonAlt: {
 		id: 'blueLagoonAlt',
-		alt: 'Turquoise bays and anchored boats near Budikovac',
+		alt: 'Turquoise bays and anchored boats',
 		color: '#2d7a94',
 	},
 	hvar: {

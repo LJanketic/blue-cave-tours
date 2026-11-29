@@ -19,6 +19,8 @@ export type ItineraryStep = {
 	label: string;
 	description?: string;
 	icon: string;
+	/** The destination page this stop links to (/destinations/<slug>/), for internal links (W1-D). */
+	destination?: string;
 };
 
 /** Filter tags (spec §9.1); they replace guessing from titles and durations. */

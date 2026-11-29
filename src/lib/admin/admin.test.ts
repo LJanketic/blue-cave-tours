@@ -9,6 +9,7 @@ import { departureHasLeft, formatShortDate } from '../bookings/dates';
 import { addDays, isIsoDate, summarizeDay, weekFrom } from './schedule';
 import { MAX_GUESTS } from '../booking';
 import { loadSampleData } from './sample-data';
+import { PAYMENT_GATE } from '../bookings/capacity';
 
 describe('admin session', () => {
 	afterEach(() => {
@@ -31,9 +32,7 @@ describe('admin session', () => {
 		expect(verifySessionToken(token, now + 13 * 3_600_000)).toBe(false);
 		expect(verifySessionToken(`9${token}`, now)).toBe(false);
 		expect(verifySessionToken(undefined, now)).toBe(false);
-		// The password never signs: changing it alone keeps sessions; rotating the secret ends them.
-		process.env.ADMIN_PASSWORD = 'new-password';
-		expect(verifySessionToken(token, now + 60_000)).toBe(true);
+		// Rotating the secret ends every session (so does changing the password: auth-hardening.test.ts).
 		process.env.ADMIN_SESSION_SECRET = 'b'.repeat(44);
 		expect(verifySessionToken(token, now + 60_000)).toBe(false);
 		delete process.env.ADMIN_SESSION_SECRET;
@@ -51,6 +50,8 @@ function booking(overrides: Partial<Booking>): Booking {
 		paymentProvider: 'teya',
 		paymentRef: 'T',
 		paidAt: '2027-07-01T10:00:00Z',
+		// Recorded by the current checkout: an unstamped card payment after the cut-over would hold no seats (capacity.ts).
+		paymentGate: PAYMENT_GATE,
 		tourSlug: 'blue-lagoon-morning',
 		tourTitle: 'Blue Lagoon',
 		date: '2027-07-15',
@@ -164,6 +165,13 @@ describe('overbooking', () => {
 			paid('c', '2027-07-01T10:00:00Z', 2, { slot: '07:20', tourSlug: 'x', tourTitle: 'X' }),
 		]);
 		expect(day).toMatchObject({ guests: 17, free: 12, overbooked: 1 });
+	});
+
+	it('never counts free seats on a private boat, even one whose booking holds none', () => {
+		// Demo data holds no seats (heldOutOfCapacity), like a demo payment on production.
+		const day = summarizeDay('2027-07-15', [paid('p', '2027-07-01T10:00:00Z', 4, { kind: 'private', sample: true })]);
+		expect(day.departures[0]).toMatchObject({ private: true, seatsTaken: 4, seatsHeld: 0 });
+		expect(day.free).toBe(0);
 	});
 });
 
@@ -354,7 +362,7 @@ describe('formatShortDate', () => {
 describe('demo data', () => {
 	afterEach(() => resetMemoryStore());
 
-	it('covers about three weeks ahead with exactly one overbooked departure, tomorrow', async () => {
+	it('covers about three weeks ahead with exactly one boat over its seats tomorrow, never flagged: demo data holds no seats', async () => {
 		const now = new Date('2027-07-01T08:00:00Z');
 		await loadSampleData(now);
 		const all = await bookings().list();
@@ -366,7 +374,10 @@ describe('demo data', () => {
 		// 13 seats, then Smith: 4 adults and an infant. Infants take seats (D-9).
 		expect(over[0].d.seatsTaken).toBe(18);
 		expect(over[0].d.infants).toBe(1);
-		expect(over[0].d.overbookings.map((o) => [o.booking.lastName, o.seatsOver])).toEqual([['Smith', 4]]);
+		// The ledger never holds demo data (capacity.ts heldOutOfCapacity), and the admin's overbooking flags follow the ledger (round 2, N2).
+		expect(over[0].d.seatsHeld).toBe(0);
+		expect(over[0].d.overBy).toBe(0);
+		expect(over[0].d.overbookings).toEqual([]);
 		// Bookings are never created after "now".
 		expect(all.every((b) => b.createdAt <= now.toISOString())).toBe(true);
 	});

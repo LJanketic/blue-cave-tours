@@ -1,0 +1,120 @@
+# DRAFT 301 map: legacy WordPress hellobluecave.com -> new Astro site.
+# Source: Yoast sitemap_index.xml on live hellobluecave.com (GET, 23 Nov 2026) and
+# the DB dump hello_hellobc.sql (aky_posts + aky_icl_translations; WPML en + hr,
+# directory mode: hr under /hr/, en at root; no /de/ or other languages, /de/ is 404).
+# Permalinks: /%postname%/, Tourmaster tours under /tour/<slug>/.
+# To use: append to public/_redirects AFTER the existing rules. Netlify matches
+# with or without a trailing slash; the first matching rule wins, so the /hr/*
+# catch-all must stay last. Every target already exists on the new site.
+# Items marked DECIDE are judgement calls for the operator.
+
+# --- Same path on both sites (no rule needed, listed for completeness) ---
+# /            -> /
+# /contact/    -> /contact/
+# /faq/        -> /faq/
+
+# --- English pages ---
+/hello-blue-cave             /                           301
+/about-us                    /about/                     301
+/privacy-statement           /legal/privacy/             301
+/terms-of-service            /legal/terms/               301
+# DECIDE: no gallery page on the new site
+/gallery                     /destinations/              301
+/gallery/photos              /destinations/              301
+/gallery/videos              /destinations/              301
+# old "pay online" page; new payments live in the booking flow
+/payment                     /tours/                     301
+# DECIDE: no blog on the new site
+/blog                        /                           301
+
+# --- Croatian pages (WPML /hr/) -> English equivalents (i18n deferred) ---
+/hr/hello-blue-cave          /                           301
+/hr/o-nama                   /about/                     301
+/hr/kontakt                  /contact/                   301
+/hr/faq                      /faq/                       301
+/hr/galerija                 /destinations/              301
+/hr/galerija/fotografije     /destinations/              301
+/hr/galerija/video           /destinations/              301
+/hr/izjava-o-privatnosti     /legal/privacy/             301
+/hr/uvjeti-poslovanja        /legal/terms/               301
+/hr/placanje                 /tours/                     301
+
+# --- Tours (Tourmaster /tour/<slug>/; all four were the full-day Blue Cave,
+#     Stiniva, Blue Lagoon, Hvar, Vis day = today's flagship) ---
+/tour/blue-cave-with-luxury-boat                 /tours/blue-cave-hvar-5-islands/   301
+/tour/blue-cave-tour-with-open-boat              /tours/blue-cave-hvar-5-islands/   301
+/tour/izlet-modra-spilja-sa-luksuznim-brodom     /tours/blue-cave-hvar-5-islands/   301
+/tour/izlet-modra-spilja-sa-otvorenim-brodom     /tours/blue-cave-hvar-5-islands/   301
+/hr/tour/*                                       /tours/blue-cave-hvar-5-islands/   301
+/tour/*                                          /tours/                            301
+/tour-category/*                                 /tours/                            301
+/boat/*                                          /tours/                            301
+
+# --- Blog posts (all English; WP root slugs) ---
+# The two Blue Cave posts are the likeliest organic-traffic pages (2021 + 2025/26
+# ticket prices). DECIDE: port their content to the new site (e.g. a Blue Cave
+# tickets/closures section on /destinations/blue-cave/ or the FAQ) rather than
+# only redirecting, or the ranking for "blue cave tickets" will be lost.
+/how-much-are-blue-cave-croatia-tickets-in-2025         /destinations/blue-cave/   301
+/blue-cave-croatia-why-blue-cave-is-sometimes-closed    /destinations/blue-cave/   301
+/beaches-on-vis-island                                  /destinations/vis/         301
+/the-lions-of-lissa-i-leoni-di-lissa-lavovi-visa        /destinations/vis/         301
+/hvar-island                                            /destinations/hvar/        301
+/korcula-island                                         /destinations/korcula/     301
+/brac-island                                            /destinations/zlatni-rat/  301
+/solta-island                                           /destinations/             301
+/cities-and-towns-near-split                            /destinations/             301
+/split-beaches-all-the-beaches-in-split                 /destinations/             301
+# "Climate and Weather in Croatia"
+/345-2                                                  /faq/                      301
+/useful-tips-for-tourists-split-croatia-2018            /faq/                      301
+/flight-network-recommends-hello-blue-cave              /about/                    301
+# DECIDE: or 410
+/shopping-in-split-2018                                 /                          301
+# DECIDE: or 410
+/croatia-neighbouring-countries                         /                          301
+# DECIDE: or 410
+/battle4split                                           /                          301
+# DECIDE: or 410
+/mountains-of-dalmatia                                  /                          301
+# WP default post; let it go
+/hello-world                                            /                          410
+
+# --- Taxonomy, author, feed and query-string URLs ---
+/tag/blue-cave               /destinations/blue-cave/    301
+/tag/bisevo                  /destinations/blue-cave/    301
+/tag/blue-cave-tickets       /destinations/blue-cave/    301
+/tag/entrance-fee            /destinations/blue-cave/    301
+/tag/closed                  /destinations/blue-cave/    301
+/tag/*                       /                           301
+/category/*                  /                           301
+/author/*                    /                           301
+/testimonial-types/*         /                           301
+/feed                        /                           301
+/*/feed                      /                           301
+# WP short links seen in the wild: ?p=<ID> and ?page_id=<ID>
+/ p=927                      /destinations/blue-cave/    301
+/ p=769                      /destinations/blue-cave/    301
+/ page_id=153                /about/                     301
+/ page_id=66                 /contact/                   301
+/ page_id=62                 /faq/                       301
+
+# --- Old WP sitemap URLs (point crawlers at the new index) ---
+/sitemap_index.xml           /sitemap-index.xml          301
+/sitemap.xml                 /sitemap-index.xml          301
+/wp-sitemap.xml              /sitemap-index.xml          301
+/post-sitemap.xml            /sitemap-index.xml          301
+/page-sitemap.xml            /sitemap-index.xml          301
+/tour-sitemap.xml            /sitemap-index.xml          301
+
+# --- Croatian catch-all: must be LAST ---
+/hr/*                        /                           301
+
+# Not redirected on purpose: /wp-admin/*, /wp-login.php, /xmlrpc.php,
+# /wp-content/* (old images): let them 404 (a 301 of images to a page is a soft 404).
+
+# After the cutover, check that https://hello-blue-cave.netlify.app/* 301s to
+# https://hellobluecave.com/ (Netlify normally does this once a primary custom
+# domain is set). If it doesn't, add as the FIRST rule:
+# https://hello-blue-cave.netlify.app/*  https://hellobluecave.com/:splat  301!
+# www -> apex is handled by Netlify's primary-domain setting, not here.

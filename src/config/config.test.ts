@@ -18,7 +18,7 @@ describe('cancellation copy', () => {
 	it('is built from the configured hours', () => {
 		expect(CANCELLATION_SHORT).toBe('Free cancellation up to 48h before departure');
 		expect(CANCELLATION_FULL).toContain('Cancellations within 48 hours are non-refundable');
-		expect(CANCELLATION_WEATHER).toContain('at least 4 hours before departure');
+		expect(CANCELLATION_WEATHER).toContain("we'll let you know before departure");
 		expect(CANCELLATION_FULL).toContain('free rescheduling, an alternative tour, or a full refund (paid within 30 days)');
 		expect(CANCELLATION_WEATHER).toContain('an alternative tour, or take a full refund, paid within 30 days.');
 	});
@@ -41,5 +41,14 @@ describe('tour display rules', () => {
 	it('states the cave fee, or that the route skips the cave', () => {
 		expect(caveEntryNote({ additionalFees: [{ text: 'Ticket on-site', shortText: 'Ticket, paid on site', mandatory: true }] })).toBe('Ticket on-site');
 		expect(caveEntryNote({ additionalFees: [] })).toBe('This route does not visit the Blue Cave.');
+	});
+});
+
+describe('page titles (W1-D)', () => {
+	it('keep the home title within 60 characters, with one separator', async () => {
+		const { HOME_PAGE_TITLE } = await import('./site');
+		expect(HOME_PAGE_TITLE.length).toBeLessThanOrEqual(60);
+		expect(HOME_PAGE_TITLE.split(' — ')).toHaveLength(2);
+		expect(HOME_PAGE_TITLE).not.toContain('|');
 	});
 });

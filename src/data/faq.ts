@@ -106,7 +106,7 @@ export const FAQ_ITEMS: FaqItem[] = [
 	{
 		category: 'changes',
 		question: 'What’s your cancellation policy?',
-		answer: `Group tours: ${CANCELLATION_FULL} Private experiences have their own cancellation terms, set out in the cancellation policy.`,
+		answer: `${CANCELLATION_FULL} The same applies to private experiences, which are paid in full at booking. A custom day planned on request follows the terms in its quote.`,
 		link: { href: '/legal/cancellation/', label: 'Cancellation policy' },
 	},
 	{

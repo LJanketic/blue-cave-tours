@@ -128,9 +128,9 @@ describe('private experience (pay now)', () => {
 	const privateInput: PrivateBookingInput = { ...input, slot: '07:20', kind: 'private', extras: [], pickup: 'riva' };
 	// A made-up list, for tests only: the site has no latest departures, extras or priced pick-ups yet.
 	const lists: PrivateLists = {
-		tours: { 'blue-cave-hvar-5-islands': { boat: { low: 100, peak: 200 }, latestDeparture: '08:30' } },
-		extras: [{ id: 'test-extra', label: 'Test extra', desc: '', price: 10 }],
-		pickups: [{ id: 'riva', label: 'Riva', price: 0 }, { id: 'test-pickup', label: 'Test pick-up', price: 25 }],
+		tours: { 'blue-cave-hvar-5-islands': { boat: { low: 100, peak: 200 }, latestDeparture: '08:30', confirmed: true } },
+		extras: [{ id: 'test-extra', label: 'Test extra', desc: '', price: 10, confirmed: true }],
+		pickups: [{ id: 'riva', label: 'Riva', price: 0, confirmed: true }, { id: 'test-pickup', label: 'Test pick-up', price: 25, confirmed: true }],
 	};
 
 	it('takes the usual departure and 15-minute steps up to 11:00, and only listed extras and pick-ups, as the config stands', () => {
@@ -258,7 +258,7 @@ describe('finalizePaidBooking', () => {
 		const paid = await finalizePaidBooking(booking.id, 'teya', 'T-1', 'https://example.test', NOW);
 		expect(paid?.status).toBe('confirmed');
 		expect(paid?.paymentStatus).toBe('paid');
-		expect(paid?.invoice?.number).toBe('1/HBC1/1');
+		expect(paid?.invoice?.number).toBe('DEMO-1/HBC1/1');
 
 		const emails = await outbox().list();
 		expect(emails.map((e) => e.kind).sort()).toEqual(['admin_booking', 'booking_confirmation']);
@@ -306,7 +306,7 @@ describe('finalizePaidBooking', () => {
 		const b = await pending();
 		await finalizePaidBooking(a.id, 'teya', 'T-1', 'https://example.test', NOW);
 		const second = await finalizePaidBooking(b.id, 'teya', 'T-2', 'https://example.test', NOW);
-		expect(second?.invoice?.number).toBe('2/HBC1/1');
+		expect(second?.invoice?.number).toBe('DEMO-2/HBC1/1');
 	});
 
 	it('pays once when requests race, and numbers invoices without gaps', async () => {
@@ -318,7 +318,7 @@ describe('finalizePaidBooking', () => {
 		expect(await outbox().list()).toHaveLength(2);
 		const other = await pending();
 		const second = await finalizePaidBooking(other.id, 'teya', 'T-9', 'https://example.test', NOW);
-		expect(second?.invoice?.number).toBe('2/HBC1/1');
+		expect(second?.invoice?.number).toBe('DEMO-2/HBC1/1');
 	});
 
 	it('never takes payment for a cancelled, refunded or past booking', async () => {
@@ -334,7 +334,7 @@ describe('finalizePaidBooking', () => {
 		await applyAdminAction(refunded.id, { type: 'refund' }, 'Admin', NOW);
 		const again = await finalizePaidBooking(refunded.id, 'teya', 'T2', 'https://example.test', NOW);
 		expect(again?.paymentStatus).toBe('refunded');
-		expect(again?.invoice?.number).toBe('1/HBC1/1');
+		expect(again?.invoice?.number).toBe('DEMO-1/HBC1/1');
 
 		const upcoming = await pending();
 		expect(isPayable(upcoming, NOW)).toBe(true);

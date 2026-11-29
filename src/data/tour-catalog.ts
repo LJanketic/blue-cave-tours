@@ -95,7 +95,7 @@ const smallGroup = (rest: string) =>
 
 const FAQ_CHILDREN = {
 	question: 'Can children join?',
-	answer: 'Yes — children are welcome but must be supervised by an adult at all times. Under-3s travel free, and we carry emergency life jackets in children’s sizes.',
+	answer: `Yes — children are welcome but must be supervised by an adult at all times. Children up to ${INFANT_MAX_AGE} travel free, and we carry emergency life jackets in children’s sizes.`,
 };
 const FAQ_ACCESSIBLE = { question: 'Is the tour accessible?', answer: SHEET_ACCESSIBILITY };
 const FAQ_WEATHER = {
@@ -135,8 +135,8 @@ const BLUE_LAGOON_FAQS = [
 const blueLagoonItinerary = (departure: string, back: string) => [
 	{ time: departure, label: 'Departure — Split Riva, stand number 14', description: 'Hop on board, meet the crew and start your trip.', icon: 'map-pin' },
 	{ timeLabel: '+30 min', label: 'Duga Bay, Čiovo Island', description: 'Swim stop in turquoise water.', icon: 'swimming' },
-	{ timeLabel: '+45 min', label: 'Blue Lagoon, Drvenik', description: 'Swim and snorkel in shallow turquoise water.', icon: 'ripple' },
-	{ timeLabel: '+45 min', label: 'Trogir or Maslinica, Šolta', description: 'A stroll through Trogir’s old town or Maslinica village.', icon: 'building-castle' },
+	{ timeLabel: '+45 min', label: 'Blue Lagoon, Drvenik', destination: 'blue-lagoon', description: 'Swim and snorkel in shallow turquoise water.', icon: 'ripple' },
+	{ timeLabel: '+45 min', label: 'Trogir or Maslinica, Šolta', destination: 'trogir', description: 'A stroll through Trogir’s old town or Maslinica village.', icon: 'building-castle' },
 	{ time: back, label: 'Return to Split', description: 'Short cruise back across the channel.', icon: 'anchor' },
 ];
 
@@ -163,11 +163,11 @@ export const tours: TourDetail[] = [
 		itinerary: [
 			{ time: '07:20', label: 'Departure — Split Riva, stand number 14', description: 'Hop on board, meet the crew and start your trip.', icon: 'map-pin' },
 			{ timeLabel: '~1.5–2 h', label: 'Biševo Island', description: 'Hop off board, buy your cave tickets and take a quick toilet break.', icon: 'anchor' },
-			{ timeLabel: '30 min', label: 'Blue Cave visit', description: 'With your tickets, hop on a smaller boat and explore the cave.', icon: 'ripple' },
-			{ timeLabel: '30–45 min', label: 'Vis Island, Budikovac — Blue Lagoon', description: 'Back on board, head back for a swim stop in shallow turquoise water.', icon: 'swimming' },
+			{ timeLabel: '30 min', label: 'Blue Cave visit', destination: 'blue-cave', description: 'With your tickets, hop on a smaller boat and explore the cave.', icon: 'ripple' },
+			{ timeLabel: '30–45 min', label: 'Vis Island, Budikovac — Blue Lagoon', destination: 'vis', description: 'Back on board, head back for a swim stop in shallow turquoise water.', icon: 'swimming' },
 			{ timeLabel: '5–10 min', label: 'Vis Island, Stiniva Cove', description: 'Have a nice scenic cruise past the famous enclosed cove.', icon: 'camera' },
-			{ timeLabel: '2–3 h', label: 'Hvar Town, Hvar Island', description: 'Hop off board for some free time and explore the old town.', icon: 'building-castle' },
-			{ timeLabel: '45 min – 1 h', label: 'Pakleni Islands', description: 'Swim stop, if the schedule allows.', icon: 'swimming' },
+			{ timeLabel: '2–3 h', label: 'Hvar Town, Hvar Island', destination: 'hvar', description: 'Hop off board for some free time and explore the old town.', icon: 'building-castle' },
+			{ timeLabel: '45 min – 1 h', label: 'Pakleni Islands', destination: 'pakleni', description: 'Swim stop, if the schedule allows.', icon: 'swimming' },
 			{ timeLabel: '17:30–18:00', label: 'Return to Split', description: 'Panoramic views through the Split channel.', icon: 'anchor' },
 		],
 		overviewHighlights:
@@ -207,7 +207,7 @@ export const tours: TourDetail[] = [
 		faqs: [
 			{
 				question: 'What time does the tour leave, and when are we back?',
-				answer: 'We leave at 07:20 from Split Riva, stand number 14, and we are back around 18:00. Please be there on time.',
+				answer: 'We leave at 07:20 from Split Riva, stand number 14, and we are back at about 17:30–18:00. Please be there on time.',
 			},
 			{
 				question: 'Is the Blue Cave ticket included?',
@@ -251,9 +251,9 @@ export const tours: TourDetail[] = [
 		itineraryLabel: 'Full-day itinerary',
 		itinerary: [
 			{ time: '09:00', label: 'Departure — Split Riva, stand number 14', description: 'Hop on board, meet the crew and start your trip.', icon: 'map-pin' },
-			{ time: '10:15', label: 'Zlatni Rat (Golden Horn), Bol', description: 'Swim at Brač’s famous pebble beach.', icon: 'beach' },
-			{ time: '12:30', label: 'Pakleni Islands or Milna, Brač', description: 'Swim stop, or a relaxed lunch stop.', icon: 'swimming' },
-			{ time: '15:00', label: 'Hvar Town, Hvar Island', description: 'Free time for lunch and a walk through the old town.', icon: 'building-castle' },
+			{ time: '10:15', label: 'Zlatni Rat (Golden Horn), Bol', destination: 'zlatni-rat', description: 'Swim at Brač’s famous pebble beach.', icon: 'beach' },
+			{ time: '12:30', label: 'Pakleni Islands or Milna, Brač', destination: 'pakleni', description: 'Swim stop, or a relaxed lunch stop.', icon: 'swimming' },
+			{ time: '15:00', label: 'Hvar Town, Hvar Island', destination: 'hvar', description: 'Free time for lunch and a walk through the old town.', icon: 'building-castle' },
 			{ time: '17:00', label: 'Return to Split', description: 'Panoramic views through the Split channel.', icon: 'anchor' },
 		],
 		overviewHighlights:
@@ -319,8 +319,8 @@ export const tours: TourDetail[] = [
 		itinerary: [
 			{ time: '09:00', label: 'Departure — Split Riva, stand number 14', description: 'Hop on board, meet the crew and start your trip.', icon: 'map-pin' },
 			{ time: '10:00', label: 'Milna, Brač', description: 'Short coffee stop in the island village.', icon: 'coffee' },
-			{ time: '11:30', label: 'Red Rocks, Hvar Island', description: 'Swim stop below Hvar’s Red Rock Cliffs.', icon: 'swimming' },
-			{ time: '13:00', label: 'Hvar Town & Pakleni Islands', description: 'Free time ashore, have lunch on Pakleni or in Milna, Hvar.', icon: 'building-castle' },
+			{ time: '11:30', label: 'Red Rocks, Hvar Island', destination: 'hvar', description: 'Swim stop below Hvar’s Red Rock Cliffs.', icon: 'swimming' },
+			{ time: '13:00', label: 'Hvar Town & Pakleni Islands', destination: 'pakleni', description: 'Free time ashore, have lunch on Pakleni or in Milna, Hvar.', icon: 'building-castle' },
 			{ time: '16:00', label: 'Final swim stop', description: 'Pakleni Islands or a hidden bay.', icon: 'swimming' },
 			{ time: '18:00', label: 'Return to Split', description: 'Panoramic views through the Split channel.', icon: 'anchor' },
 		],
@@ -474,11 +474,11 @@ export const tours: TourDetail[] = [
 		itineraryLabel: 'One-way itinerary',
 		itinerary: [
 			{ time: '08:00', label: 'Departure — Split Riva, stand number 14', description: 'Hop on board, meet the crew and start your trip.', icon: 'map-pin' },
-			{ time: '09:30', label: 'Hvar Town, Hvar Island', description: 'Short stop for coffee and a walk.', icon: 'coffee' },
+			{ time: '09:30', label: 'Hvar Town, Hvar Island', destination: 'hvar', description: 'Short stop for coffee and a walk.', icon: 'coffee' },
 			{ time: '11:00', label: 'Swim stop, secluded bay', description: 'Swim stop en route to Korčula Town.', icon: 'swimming' },
-			{ time: '12:30', label: 'Korčula Town', description: 'Free time off board for a lunch break in the walled old town.', icon: 'building-castle' },
+			{ time: '12:30', label: 'Korčula Town', destination: 'korcula', description: 'Free time off board for a lunch break in the walled old town.', icon: 'building-castle' },
 			{ time: '14:30', label: 'Second swim stop (optional)', description: 'Swimming and snorkelling among the islands.', icon: 'swimming' },
-			{ time: '17:00', label: 'Arrival in Dubrovnik', description: 'Drop-off at the harbour — no return to Split.', icon: 'anchor' },
+			{ time: '17:00', label: 'Arrival in Dubrovnik', destination: 'dubrovnik', description: 'Drop-off at the harbour — no return to Split.', icon: 'anchor' },
 		],
 		overviewHighlights:
 			'This private one-way speedboat journey takes you from Split to historic Hvar Old Town, with a stop for a swim in a secluded bay, before exploring the walled town of Korčula with time for lunch. From there it’s a second swim or some snorkelling among the islands as you continue toward Dubrovnik, arriving by early evening.',

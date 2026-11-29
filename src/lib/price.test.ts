@@ -70,9 +70,9 @@ describe('privateLineItems', () => {
 	const boat = PRIVATE_TOURS['blue-cave-hvar-5-islands'].boat;
 	// A made-up list, for tests only: the site has no extras or priced pick-ups yet (src/config/private.ts).
 	const lists: PrivateLists = {
-		tours: { 'test-tour': { boat: { low: 100, peak: 200 } } },
-		extras: [{ id: 'test-extra', label: 'Test extra', desc: '', price: 10 }],
-		pickups: [{ id: 'riva', label: 'Riva', price: 0 }, { id: 'test-pickup', label: 'Test pick-up', price: 25 }],
+		tours: { 'test-tour': { boat: { low: 100, peak: 200 }, confirmed: true } },
+		extras: [{ id: 'test-extra', label: 'Test extra', desc: '', price: 10, confirmed: true }],
+		pickups: [{ id: 'riva', label: 'Riva', price: 0, confirmed: true }, { id: 'test-pickup', label: 'Test pick-up', price: 25, confirmed: true }],
 	};
 
 	it('prices the Blue Cave boat at €1,200 in either season (Mare, 8 Nov 2026)', () => {
@@ -82,7 +82,7 @@ describe('privateLineItems', () => {
 	});
 
 	it('prices the boat by the tour date\'s season when the two prices differ', () => {
-		const seasonal: PrivateLists = { ...lists, tours: { 'test-tour': { boat: { low: 100, peak: 200 } } } };
+		const seasonal: PrivateLists = { ...lists, tours: { 'test-tour': { boat: { low: 100, peak: 200 }, confirmed: true } } };
 		expect(privateLineItems('test-tour', '2027-05-15', [], 'riva', seasonal)?.[0].amount).toBe(100);
 		expect(privateLineItems('test-tour', '2027-07-15', [], 'riva', seasonal)?.[0].amount).toBe(200);
 	});

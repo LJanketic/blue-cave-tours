@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { MAX_GUESTS, parseIsoDate, seatCount, supportsInstantBook } from '../booking';
-import { isInSeason, seasonLabel } from '../../config/season';
+import { isInSeason, seasonLabel, withinHorizon } from '../../config/season';
 import { TERMS_VERSION } from '../../config/legal';
 import { BOOKING_CUTOFF_NOTE } from '../../config/booking';
 import { computeBookingTotal, formatEuro, lineItemsFor, lineItemsTotal, privateLineItems } from '../price';
@@ -11,15 +11,17 @@ import { adminBookingEmail, adminEnquiryEmail, bookingConfirmationEmail, charter
 import { charterTourSlug, durationLabel, routeById } from '../../config/charter';
 import type { QuoteError, QuoteInput } from '../charter';
 import type { TourDetail } from '../../types/tour';
-import { bookingClosed, businessDate } from './dates';
+import { bookingClosed, businessDate, departureHasLeft } from './dates';
 import { newBookingRef, newId } from './ids';
+import { neverPaid } from './retention';
+import { awaitingPayment, markWaitingDigestDue, quoteExpired, sendWaitingDigest } from './waiting';
+import { capacityChecked, capacityError, claimCapacity, heldOutOfCapacity, holdCapacity, PAYMENT_GATE, releaseCapacity, takesSeats, type CapacityClaimResult, type CapacityError } from './capacity';
 import {
+	bookingRefs,
 	bookings,
 	enquiries,
 	isCharterQuote,
-	meta,
 	nextCounterValue,
-	outbox,
 	type Booking,
 	type BookingStatus,
 	type DemoInvoice,
@@ -57,6 +59,9 @@ export const BOOKING_ERRORS = {
 	date: 'Choose a date for your tour.',
 	past: `Booking for that departure has closed. ${BOOKING_CUTOFF_NOTE} Please choose another date or time.`,
 	season: `Tours run ${seasonLabel()}. Please choose a date in the season.`,
+	horizon: 'That date is too far ahead to book online yet. Please choose an earlier date, or contact us.',
+	full: 'There aren\'t enough seats left on that departure. Please choose another time or date, or contact us and we will try to find you a place.',
+	boat: 'Our private boats are all booked on that date. Please choose another date, or send us a request and we will check what we can offer.',
 	slot: 'Choose one of the departure times.',
 	name: 'Enter your first and last name.',
 	email: 'Enter a valid email address.',
@@ -88,6 +93,7 @@ export function validateBookingInput(tour: TourDetail, input: NewBookingInput, n
 	if (!input.date || !parseIsoDate(input.date)) return 'date';
 	if (input.date < businessDate(now)) return 'past';
 	if (!isInSeason(input.date)) return 'season';
+	if (!withinHorizon(input.date, businessDate(now))) return 'horizon';
 	// A tour with fixed departures needs one of them; one with none takes no time (D-16).
 	const slot = input.slot ?? '';
 	if (tour.departures.length === 0 ? slot !== '' : !tour.departures.some((d) => d.time === slot)) return 'slot';
@@ -123,6 +129,7 @@ export function validatePrivateBookingInput(
 	if (!input.date || !parseIsoDate(input.date)) return 'date';
 	if (input.date < businessDate(now)) return 'past';
 	if (!isInSeason(input.date)) return 'season';
+	if (!withinHorizon(input.date, businessDate(now))) return 'horizon';
 	const slot = input.slot ?? '';
 	if (!privateDepartureTimes(tour.departures[0].time, config.latestDeparture).includes(slot)) return 'slot';
 	if (bookingClosed(input.date, slot, now)) return 'past';
@@ -142,9 +149,25 @@ export type CreateResult = { ok: true; booking: Booking } | { ok: false; error: 
 /**
  * Validates, recomputes the price from the tour's data for the booking date's
  * season, and stores an unpaid booking with the terms version the server
- * knows (S-4). Seats are not held: overbooking protection comes with the
- * real database.
+ * knows (S-4). A departure without the seats left is refused ('full', see
+ * capacity.ts); seats are not held until payment, which checks again.
  */
+/**
+ * The early capacity check when a booking is started. If the ledger can't be
+ * read (a storage error, or the first-run backfill failing), the booking goes
+ * ahead: nothing is paid yet, and payment claims the seats again
+ * (claimCapacity), which refuses an oversold departure. This matches the pay
+ * page and "Confirm, pay offline", which also carry on when the check fails.
+ */
+async function capacityErrorOrSkip(...args: Parameters<typeof capacityError>): ReturnType<typeof capacityError> {
+	try {
+		return await capacityError(...args);
+	} catch (err) {
+		console.error(`[booking ${args[0].tourSlug} ${args[0].date}] capacity not checked when starting the booking`, err);
+		return null;
+	}
+}
+
 export async function createPendingBooking(
 	tour: TourDetail,
 	input: NewBookingInput,
@@ -158,6 +181,8 @@ export async function createPendingBooking(
 	const adults = input.adults ?? 0;
 	const children = input.children;
 	const infants = input.infants ?? 0;
+	const full = await capacityErrorOrSkip({ kind: 'group', tourSlug: tour.slug, date: input.date as string, slot: input.slot ?? '', adults, children, infants }, now);
+	if (full) return { ok: false, error: full };
 
 	// The tour date's season sets the price (seasonFor), never a total from the client.
 	const date = input.date as string;
@@ -197,7 +222,7 @@ export async function createPendingBooking(
 		staffNotes: [],
 		history: [{ at, by: 'customer', action: 'Booking started, waiting for payment' }],
 	};
-	await bookings().put(booking);
+	await saveNewBooking(booking);
 	return { ok: true, booking };
 }
 
@@ -211,6 +236,9 @@ async function createPendingPrivateBooking(tour: TourDetail, input: PrivateBooki
 	const error = validatePrivateBookingInput(tour, input, now, lists);
 	if (error) return { ok: false, error };
 	const date = input.date as string;
+	// The day's private boat(s) already sold: refused here, so the guest asks for a quote instead (capacity.ts).
+	const taken = await capacityErrorOrSkip({ kind: 'private', tourSlug: tour.slug, date, slot: input.slot ?? '', adults: input.adults ?? 0, children: input.children, infants: input.infants ?? 0 }, now);
+	if (taken) return { ok: false, error: taken };
 	const lineItems = privateLineItems(tour.slug, date, input.extras, input.pickup, lists);
 	if (!lineItems) return { ok: false, error: 'private' };
 	const pickup = input.pickup !== DEFAULT_PICKUP_ID ? privatePickup(input.pickup, lists)?.label : undefined;
@@ -249,8 +277,27 @@ async function createPendingPrivateBooking(tour: TourDetail, input: PrivateBooki
 		staffNotes: [],
 		history: [{ at, by: 'customer', action: 'Private experience booked, waiting for payment' }],
 	};
-	await bookings().put(booking);
+	await saveNewBooking(booking);
 	return { ok: true, booking };
+}
+
+/**
+ * Stores a new booking, and its ref in the ref index (store.ts bookingRefs).
+ * The index only decides which daily count a contact message quoting the ref
+ * uses (notifyCapKind), so a failure there is logged, never thrown.
+ */
+async function saveNewBooking(booking: Booking): Promise<void> {
+	await bookings().put(booking);
+	await bookingRefs()
+		.put({ id: booking.ref, bookingId: booking.id })
+		.catch((err) => console.error(`[booking ${booking.id}] ref not indexed`, err));
+}
+
+/** The booking `ref` (HBC-7K3QXM) names, if it exists: one read of the ref index, one of the booking. */
+async function bookingByRef(ref: string | undefined): Promise<Booking | null> {
+	if (!ref || !/^HBC-[A-Z0-9]{6}$/.test(ref)) return null;
+	const entry = await bookingRefs().get(ref);
+	return entry ? bookings().get(entry.bookingId) : null;
 }
 
 /**
@@ -260,16 +307,6 @@ async function createPendingPrivateBooking(tour: TourDetail, input: PrivateBooki
  */
 export function termsDueOnPayment(booking: Pick<Booking, 'kind' | 'termsAcceptedAt'>): boolean {
 	return booking.kind === 'private' && !booking.termsAcceptedAt;
-}
-
-/** Still waiting for payment: never paid, cancelled or refunded. */
-function awaitingPayment(booking: Booking): boolean {
-	return booking.status === 'pending_payment' && (booking.paymentStatus === 'unpaid' || booking.paymentStatus === 'failed');
-}
-
-/** A private charter quote past its "valid until". */
-export function quoteExpired(booking: Booking, now: Date = new Date()): boolean {
-	return Boolean(booking.quoteExpiresAt) && now.toISOString() > (booking.quoteExpiresAt as string);
 }
 
 /**
@@ -289,10 +326,22 @@ export function isPayable(booking: Booking, now: Date = new Date()): boolean {
 	return awaitingPayment(booking) && !bookingClosed(booking.date, booking.slot, now) && !quoteExpired(booking, now);
 }
 
-/** Stand-in for the fiscalization service (Phase 3): same shape, clearly fake values. */
-async function issueDemoInvoice(now: Date): Promise<DemoInvoice> {
+/**
+ * The real račun series' counter. Only the fiscalization service (Phase 3) may
+ * take numbers from it: Croatian invoice numbers must run without gaps, so a
+ * demo payment must never use one up.
+ */
+export const INVOICE_COUNTER = 'invoice';
+/** The demo's own series, numbered DEMO-1/HBC1/1, DEMO-2/HBC1/1 and so on. */
+export const DEMO_INVOICE_COUNTER = 'demo-invoice';
+
+/**
+ * Stand-in for the fiscalization service (Phase 3): same shape, clearly fake
+ * values, and its own DEMO- series, so the real invoice counter stays untouched.
+ */
+export async function issueDemoInvoice(now: Date): Promise<DemoInvoice> {
 	return {
-		number: `${await nextCounterValue('invoice')}/HBC1/1`,
+		number: `DEMO-${await nextCounterValue(DEMO_INVOICE_COUNTER)}/HBC1/1`,
 		jir: randomUUID(),
 		zki: randomBytes(16).toString('hex'),
 		issuedAt: now.toISOString(),
@@ -309,6 +358,11 @@ function providerName(provider: PaymentProvider): string {
  * actually flips the booking to paid does the rest, so a double click,
  * concurrent requests or a repeated payment webhook never send twice or
  * burn an invoice number. Bookings that aren't payable are left alone.
+ *
+ * Before the booking is marked paid, the payment claims its seats (or the
+ * day's private boat) in the capacity ledger, atomically against other
+ * payments (capacity.ts). If they had just been sold, the payment still
+ * stands, and the booking is flagged overbookedAtPayment for staff.
  */
 export async function finalizePaidBooking(
 	id: string,
@@ -318,25 +372,65 @@ export async function finalizePaidBooking(
 	now: Date = new Date(),
 ): Promise<Booking | null> {
 	const at = now.toISOString();
-	const paid = await bookings().update(id, (booking) => {
-		// Not isPayable: a charge that started before departure and succeeds after it
-		// (a provider's webhook) must still be recorded. The pay page gates the start.
-		if (!awaitingPayment(booking)) return null;
-		// A charter quote's terms are accepted on the pay page (it has no review step), so they're recorded with the
-		// payment. A private experience booked on the site accepted them on its review page, like a group booking.
-		if (booking.kind === 'private' && !booking.termsAcceptedAt) {
-			booking.termsVersion = TERMS_VERSION;
-			booking.termsAcceptedAt = at;
+	const before = await bookings().get(id);
+	if (!before) return null;
+	let claim: CapacityClaimResult | null = null;
+	// The money is taken by now: if the check itself fails, the payment is still recorded, with a note for staff.
+	let unchecked = false;
+	// Demo data, and a demo payment on production, hold no seats (heldOutOfCapacity): nothing to claim.
+	const counted = !heldOutOfCapacity({ ...before, paymentStatus: 'paid', paymentProvider: provider, paymentRef, paidAt: at, paymentGate: PAYMENT_GATE });
+	if (awaitingPayment(before) && counted) {
+		try {
+			claim = await claimCapacity(before, now);
+		} catch (err) {
+			unchecked = capacityChecked(before);
+			console.error(`[booking ${id}] capacity not checked at payment`, err);
 		}
-		booking.paymentStatus = 'paid';
-		booking.status = 'confirmed';
-		booking.paymentProvider = provider;
-		booking.paymentRef = paymentRef;
-		booking.paidAt = at;
-		booking.updatedAt = at;
-		booking.history.push({ at, by: providerName(provider), action: `Paid ${formatEuro(booking.total)}` });
-		return booking;
-	});
+	}
+	const over = claim?.over && capacityChecked(before) ? claim : null;
+	let paid: UpdateResult<Booking>;
+	try {
+		paid = await bookings().update(id, (booking) => {
+			// Not isPayable: a charge that started before departure and succeeds after it
+			// (a provider's webhook) must still be recorded. The pay page gates the start.
+			if (!awaitingPayment(booking)) return null;
+			// A charter quote's terms are accepted on the pay page (it has no review step), so they're recorded with the
+			// payment. A private experience booked on the site accepted them on its review page, like a group booking.
+			if (booking.kind === 'private' && !booking.termsAcceptedAt) {
+				booking.termsVersion = TERMS_VERSION;
+				booking.termsAcceptedAt = at;
+			}
+			booking.paymentStatus = 'paid';
+			booking.status = 'confirmed';
+			booking.paymentProvider = provider;
+			booking.paymentRef = paymentRef;
+			booking.paidAt = at;
+			// Recorded by the gated code: a paid booking without it came through an outdated deploy (GATE_CUTOVER).
+			booking.paymentGate = PAYMENT_GATE;
+			booking.updatedAt = at;
+			booking.history.push({ at, by: providerName(provider), action: `Paid ${formatEuro(booking.total)}` });
+			if (over) {
+				const what = over.unit === 'boats' ? `${over.takenBefore} of ${over.capacity} private boats` : `${over.takenBefore} of ${over.capacity} seats`;
+				booking.overbookedAtPayment = at;
+				booking.history.push({ at, by: 'System', action: `Paid when ${what} were already taken: over capacity, needs staff` });
+				booking.staffNotes.push({ at, by: 'System', text: `Over capacity at payment (${what} already taken). Move the guest or refund them.` });
+			} else if (unchecked) {
+				booking.staffNotes.push({ at, by: 'System', text: 'Seats could not be checked at payment (storage error). Check the departure is not overbooked.' });
+			}
+			return booking;
+		});
+	} catch (err) {
+		// Not recorded: the claim mustn't hold the seats of a booking that isn't paid.
+		if (claim) await releaseCapacity(before, { inFlightOnly: true }).catch((releaseErr) => console.error(`[booking ${id}] capacity claim not released`, releaseErr));
+		throw err;
+	}
+	// Not paid by this call: take back its claim, unless the booking is paid anyway (a double click whose twin won).
+	if (claim && paid.record?.paymentStatus !== 'paid') {
+		await releaseCapacity(before, { inFlightOnly: true }).catch((err) => console.error(`[booking ${id}] capacity claim not released`, err));
+	} else if (paid.record && takesSeats(paid.record)) {
+		// Paid: its seats are taken for good. If this fails, capacity.ts finds the expired claim's booking paid and still counts it.
+		await holdCapacity(paid.record, now, claim?.ledger).catch((err) => console.error(`[booking ${id}] capacity claim not marked paid`, err));
+	}
 	if (!paid.written || !paid.record) return paid.record;
 
 	/*
@@ -385,6 +479,35 @@ async function sendBookingEmail(bookingId: string, message: EmailMessage, at: st
 	}));
 }
 
+/**
+ * Records, once per booking, that a guest reached the pay page while online
+ * payment isn't open to them (src/pages/booking/pay.astro): the booking is
+ * then "waiting for confirmation" in the admin (waitingForConfirmation) until
+ * staff confirm it with "Confirm, pay offline" or cancel it. The booking
+ * stays awaiting payment. Only the request whose write records it goes on,
+ * so a reload or a second tab does nothing more.
+ *
+ * The admin isn't emailed per booking (a flood of bookings could silence the
+ * emails for the day, review S1): the recording request marks the digest
+ * due and asks for it (sendWaitingDigest), which goes out at most once per
+ * hour; if this hour's has gone, the hourly scheduled function
+ * (netlify/functions/hourly.mts) sends the next. Returns whether a digest
+ * email was created.
+ */
+export async function notifyPaymentNotOpen(id: string, siteOrigin: string, now: Date = new Date()): Promise<boolean> {
+	const at = now.toISOString();
+	const { record, written } = await bookings().update(id, (booking) => {
+		if (booking.paymentNotOpenNotifiedAt || !awaitingPayment(booking)) return null;
+		booking.paymentNotOpenNotifiedAt = at;
+		booking.updatedAt = at;
+		booking.history.push({ at, by: 'System', action: 'Online payment not open yet: confirm with the guest by email' });
+		return booking;
+	});
+	if (!written || !record) return false;
+	await markWaitingDigestDue(now);
+	return sendWaitingDigest(siteOrigin, now);
+}
+
 /** A second "Resend confirmation" this soon after the last one is a double click, and is ignored. */
 const RESEND_COOLDOWN_MS = 60_000;
 
@@ -412,10 +535,33 @@ export type AdminAction =
 	| { type: 'refund' }
 	| { type: 'note'; text: string }
 	/** `siteOrigin`: the website address shown in the email's signature. */
-	| { type: 'resend'; siteOrigin: string };
+	| { type: 'resend'; siteOrigin: string }
+	/**
+	 * Staff confirm a booking the guest couldn't pay online (review B1): it
+	 * takes its seats, the guest gets the confirmation email saying our team
+	 * will contact them about payment, and nothing is charged or invoiced.
+	 */
+	| { type: 'confirm_offline'; siteOrigin: string };
 
-/** Statuses that only make sense for a booking that was paid. */
+/** Statuses that only make sense for a booking that was paid, or confirmed by staff to be paid offline. */
 const PAID_ONLY_STATUSES: BookingStatus[] = ['confirmed', 'completed', 'no_show'];
+
+/**
+ * Paid online, or confirmed by staff with the payment arranged offline: a
+ * booking that stands. Only an online payment can be marked refunded.
+ */
+export function bookingSettled(booking: Pick<Booking, 'paymentStatus'>): boolean {
+	return booking.paymentStatus === 'paid' || booking.paymentStatus === 'offline';
+}
+
+/**
+ * Whether staff may confirm this booking with the payment arranged offline:
+ * still awaiting payment, and its departure hasn't left. A charter quote past
+ * its "valid until" may still be confirmed: staff made it.
+ */
+export function canConfirmOffline(booking: Booking, now: Date = new Date()): boolean {
+	return awaitingPayment(booking) && !departureHasLeft(booking.date, booking.slot, now);
+}
 
 /**
  * Applies one admin action and logs it. The server enforces the same rules
@@ -431,12 +577,26 @@ export async function applyAdminAction(
 	now: Date = new Date(),
 ): Promise<UpdateResult<Booking>> {
 	const at = now.toISOString();
+	let heldBefore = false;
+	// Confirming without payment: is the departure (or the day's private boat) already full? Kept and flagged if so, as when reinstating.
+	let full: CapacityError | null = null;
+	if (action.type === 'confirm_offline') {
+		const current = await bookings().get(id);
+		if (current && canConfirmOffline(current, now) && capacityChecked(current)) {
+			full = await capacityError(current, now, current.id).catch((err) => {
+				console.error(`[booking ${id}] capacity not checked when confirming offline`, err);
+				return null;
+			});
+		}
+	}
 	const { record, written } = await bookings().update(id, (booking) => {
+		heldBefore = takesSeats(booking);
 		const paid = booking.paymentStatus === 'paid';
+		const settled = bookingSettled(booking);
 		switch (action.type) {
 			case 'status':
 				if (booking.status === action.status) return null;
-				if (PAID_ONLY_STATUSES.includes(action.status) && !paid) return null;
+				if (PAID_ONLY_STATUSES.includes(action.status) && !settled) return null;
 				booking.history.push({ at, by, action: `Status: ${STATUS_LABELS[booking.status]} → ${STATUS_LABELS[action.status]}` });
 				// Reinstated: it takes its seats now, so it counts as the latest one in when checking for overbooking.
 				if (booking.status === 'cancelled') booking.seatsSince = at;
@@ -454,7 +614,7 @@ export async function applyAdminAction(
 				break;
 			}
 			case 'resend': {
-				if (!paid) return null;
+				if (!settled) return null;
 				// Double clicks and repeated form posts send once: the compare-and-swap lets only one request
 				// record the resend, and another within a minute of the last confirmation is ignored.
 				const last = booking.confirmationEmail ? Date.parse(booking.confirmationEmail.at) : Number.NaN;
@@ -463,28 +623,116 @@ export async function applyAdminAction(
 				booking.history.push({ at, by, action: `Confirmation email created again for ${booking.email}` });
 				break;
 			}
+			case 'confirm_offline': {
+				if (!canConfirmOffline(booking, now)) return null;
+				booking.paymentStatus = 'offline';
+				booking.status = 'confirmed';
+				// It takes its seats from now: the latest one in when checking for overbooking (manifest.ts), as when reinstating.
+				booking.seatsSince = at;
+				booking.history.push({ at, by, action: 'Confirmed without online payment: payment arranged with staff, nothing charged' });
+				if (booking.kind === 'private' && !booking.termsAcceptedAt) {
+					booking.history.push({ at, by: 'System', action: 'Terms not accepted on the website: they are stated in the confirmation email' });
+				}
+				if (full) {
+					const what = full === 'boat' ? "the day's private boats were already taken" : 'the departure was already full';
+					booking.staffNotes.push({ at, by: 'System', text: `Confirmed when ${what}: over capacity. Move the guest or contact them.` });
+				}
+				break;
+			}
 		}
 		booking.updatedAt = at;
 		return booking;
 	});
+	if (written && record) await syncCapacity(record, heldBefore, now);
 	if (written && record && action.type === 'resend') await sendBookingEmail(record.id, bookingConfirmationEmail(record, action.siteOrigin), at);
+	if (written && record && action.type === 'confirm_offline') {
+		// The booking stands even if the email fails: its admin page shows no confirmation sent, and "Resend" tries again.
+		await sendBookingEmail(record.id, bookingConfirmationEmail(record, action.siteOrigin), at).catch((err) =>
+			console.error(`[booking ${id}] confirmation email failed after confirming offline`, err),
+		);
+	}
 	return { record, written };
 }
 
 /**
- * Admin notification emails for contact (and later charter) messages per UTC
- * day (S-6). Past it, messages are stored and shown in the admin, but not
- * emailed: a flood can't burn the Resend quota. Booking emails aren't capped.
+ * Keeps the capacity ledger in step with a staff change: cancelling or
+ * refunding a paid booking frees its seats, reinstating it takes them again
+ * (even past capacity: staff chose to, and the admin then shows the
+ * departure overbooked). A ledger failure is logged and noted on the booking,
+ * never undoes the change.
+ */
+async function syncCapacity(booking: Booking, heldBefore: boolean, now: Date): Promise<void> {
+	const heldNow = takesSeats(booking);
+	if (heldNow === heldBefore) return;
+	try {
+		await (heldNow ? holdCapacity(booking, now) : releaseCapacity(booking));
+	} catch (err) {
+		console.error(`[booking ${booking.id}] capacity ledger not updated after a staff change`, err);
+		const at = now.toISOString();
+		const text = heldNow
+			? 'Seats could not be counted after confirming or reinstating (storage error). Check the departure is not overbooked.'
+			: 'Seats could not be freed after cancelling or refunding (storage error). The departure may show fewer seats left than it has.';
+		await bookings()
+			.update(booking.id, (current) => ({ ...current, staffNotes: [...current.staffNotes, { at, by: 'System', text }] }))
+			.catch(() => undefined);
+	}
+}
+
+/**
+ * Admin notification emails per kind of message per UTC day (S-6, S5). Past
+ * it, messages are stored and shown in the admin, but not emailed: a flood
+ * can't burn the Resend quota. Each kind counts on its own, so a flood of
+ * contact messages can't silence charter requests or messages about an
+ * existing booking. Booking emails aren't capped.
  */
 export const ADMIN_NOTIFY_DAILY_CAP = 40;
 
+/** Messages about one booking that use the booking count per UTC day; more go to the contact count (review S2). */
+export const ADMIN_NOTIFY_PER_REF_DAILY_CAP = 3;
+
+/** Email addresses compared the way people type them: trimmed, any case. */
+function sameEmail(a: string | undefined, b: string | undefined): boolean {
+	return Boolean(a && b) && (a as string).trim().toLowerCase() === (b as string).trim().toLowerCase();
+}
+
+/**
+ * Which daily notification count a message uses: charter, about a booking,
+ * or contact. "About a booking" needs a ref that names a real booking, sent
+ * from that booking's email address: the topic, the ref and the address are
+ * typed by the sender, and a ref alone is easy to come by (anyone's own
+ * booking), so a flood quoting it would otherwise use up the booking count.
+ */
+export async function notifyCapKind(input: Pick<Enquiry, 'kind' | 'topic' | 'bookingRef' | 'email'>): Promise<'charter' | 'booking' | 'contact'> {
+	if (input.kind === 'charter') return 'charter';
+	try {
+		const booking = await bookingByRef(input.bookingRef);
+		return booking && sameEmail(booking.email, input.email) ? 'booking' : 'contact';
+	} catch (err) {
+		console.error('[enquiry] booking ref not checked', err);
+		return 'contact';
+	}
+}
+
+/**
+ * Stores a contact or charter message and, within the day's cap for its kind,
+ * emails the admin. `notify: false` stores it without emailing (and without
+ * counting): the contact form past its hourly cap on everyone together.
+ */
 export async function recordEnquiry(
 	input: Omit<Enquiry, 'id' | 'createdAt' | 'status' | 'notified'>,
 	siteOrigin: string,
 	now: Date = new Date(),
+	{ notify = true }: { notify?: boolean } = {},
 ): Promise<Enquiry> {
-	const sentToday = await nextCounterValue(`admin-notify:${now.toISOString().slice(0, 10)}`);
-	const notified = sentToday <= ADMIN_NOTIFY_DAILY_CAP;
+	let notified = false;
+	if (notify) {
+		const day = now.toISOString().slice(0, 10);
+		let kind = await notifyCapKind(input);
+		// One booking's own messages use the booking count a few times a day; past that they count as contact messages.
+		if (kind === 'booking' && (await nextCounterValue(`admin-notify:booking-ref:${input.bookingRef}:${day}`)) > ADMIN_NOTIFY_PER_REF_DAILY_CAP) kind = 'contact';
+		const sentToday = await nextCounterValue(`admin-notify:${kind}:${day}`);
+		notified = sentToday <= ADMIN_NOTIFY_DAILY_CAP;
+	}
 	const enquiry: Enquiry = { ...input, id: newId(), createdAt: now.toISOString(), status: 'new', notified };
 	await enquiries().put(enquiry);
 	if (notified) await sendEmail(adminEnquiryEmail(enquiry, adminEmail(), `${siteOrigin}/admin/enquiries/`));
@@ -516,7 +764,7 @@ export async function sendCharterQuote(
 	if (!enquiry || enquiry.kind !== 'charter' || !request) return { ok: false, error: 'missing' };
 	if ((enquiry.quoteBookingId ?? '') !== previousQuoteId) return { ok: false, error: 'stale' };
 	const previous = enquiry.quoteBookingId ? await bookings().get(enquiry.quoteBookingId) : null;
-	if (previous?.paymentStatus === 'paid' || previous?.paymentStatus === 'refunded') return { ok: false, error: 'paid' };
+	if (previous && (bookingSettled(previous) || previous.paymentStatus === 'refunded')) return { ok: false, error: 'paid' };
 
 	const route = routeById(request.route);
 	const at = now.toISOString();
@@ -568,7 +816,7 @@ export async function sendCharterQuote(
 	if (previous) {
 		let paidMeanwhile = false;
 		await bookings().update(previous.id, (old) => {
-			if (old.paymentStatus === 'paid' || old.paymentStatus === 'refunded') {
+			if (bookingSettled(old) || old.paymentStatus === 'refunded') {
 				paidMeanwhile = true;
 				return null;
 			}
@@ -581,12 +829,13 @@ export async function sendCharterQuote(
 		if (paidMeanwhile) return { ok: false, error: 'paid' };
 	}
 	// 2. Save the new quote, then 3. claim the request for it: only the request that moves it to this quote goes on.
-	await bookings().put(booking);
+	await saveNewBooking(booking);
 	const claimed = await enquiries().update(enquiry.id, (current) =>
 		(current.quoteBookingId ?? '') === previousQuoteId ? { ...current, quoteBookingId: booking.id, status: 'replied' } : null,
 	);
 	if (!claimed.written) {
 		await bookings().delete(booking.id);
+		await bookingRefs().delete(booking.ref);
 		return { ok: false, error: 'stale' };
 	}
 	// The pay link uses this deploy's address, not the public site's: each deploy keeps its own bookings.
@@ -595,101 +844,8 @@ export async function sendCharterQuote(
 	return { ok: true, booking: (await bookings().get(booking.id)) ?? booking };
 }
 
-/** Seats counted against a departure: everything paid that hasn't been cancelled. */
-export function takesSeats(booking: Booking): boolean {
-	return booking.paymentStatus === 'paid' && booking.status !== 'cancelled';
-}
+/** Seats counted against a departure: paid, not cancelled, and not held out of capacity (capacity.ts). */
+export { takesSeats };
 
-/**
- * Retention (S-13; figures confirmed by the lawyer in PR 11). Removes personal
- * data that's no longer needed, and keeps what accounting needs (ref, date,
- * amounts, invoice, name):
- * - booking notes 30 days after the trip, phone numbers 90 days after
- * - bookings that were never paid (no invoice, so no accounting record) 30 days after the trip
- * - contact enquiries 12 months after they came in, with the notification email about them
- * - the text and reply-to address of sent emails after 90 days (who, when and what kind stay)
- * Runs once a day, from the first admin dashboard load of the day
- * (sweepPersonalDataDaily). Returns what it changed.
- */
-export const RETENTION_DAYS = { notes: 30, phone: 90, unpaidBooking: 30, enquiry: 365, emailBody: 90 } as const;
-
-function neverPaid(booking: Booking): boolean {
-	return booking.invoice === null && (booking.paymentStatus === 'unpaid' || booking.paymentStatus === 'failed');
-}
-
-export async function sweepPersonalData(now: Date = new Date()): Promise<{ bookings: number; enquiries: number; emails: number }> {
-	const day = (offset: number) => businessDate(now, -offset);
-	const at = now.toISOString();
-	let changedBookings = 0;
-	// Emails about records deleted here go with them: their subject and reply-to name the person.
-	const deletedIds = new Set<string>();
-	for (const booking of await bookings().list()) {
-		if (neverPaid(booking) && booking.date < day(RETENTION_DAYS.unpaidBooking)) {
-			await bookings().delete(booking.id);
-			deletedIds.add(booking.id);
-			changedBookings++;
-			continue;
-		}
-		const dropNotes = booking.customerNotes && booking.date < day(RETENTION_DAYS.notes);
-		const dropPhone = booking.phone && booking.date < day(RETENTION_DAYS.phone);
-		if (!dropNotes && !dropPhone) continue;
-		const { written } = await bookings().update(booking.id, (current) => ({
-			...current,
-			customerNotes: dropNotes ? '' : current.customerNotes,
-			phone: dropPhone ? '' : current.phone,
-			personalDataRemovedAt: at,
-		}));
-		if (written) changedBookings++;
-	}
-	let removedEnquiries = 0;
-	const enquiryCutoff = new Date(now.getTime() - RETENTION_DAYS.enquiry * 86_400_000).toISOString();
-	for (const enquiry of await enquiries().list()) {
-		if (enquiry.createdAt < enquiryCutoff) {
-			await enquiries().delete(enquiry.id);
-			deletedIds.add(enquiry.id);
-			removedEnquiries++;
-		} else if (enquiry.charter) {
-			// A charter request holds what its booking holds: special requests go 30 days after the trip, the phone after 90.
-			const dropMessage = enquiry.message && enquiry.charter.date < day(RETENTION_DAYS.notes);
-			const dropPhone = enquiry.phone && enquiry.charter.date < day(RETENTION_DAYS.phone);
-			if (!dropMessage && !dropPhone) continue;
-			const { written } = await enquiries().update(enquiry.id, (current) => ({
-				...current,
-				message: dropMessage ? '' : current.message,
-				phone: dropPhone ? '' : current.phone,
-				personalDataRemovedAt: at,
-			}));
-			if (written) removedEnquiries++;
-		}
-	}
-	let trimmedEmails = 0;
-	const emailCutoff = new Date(now.getTime() - RETENTION_DAYS.emailBody * 86_400_000).toISOString();
-	for (const email of await outbox().list()) {
-		if (email.relatedId && deletedIds.has(email.relatedId)) {
-			await outbox().delete(email.id);
-			trimmedEmails++;
-		} else if (email.createdAt < emailCutoff && (email.html || email.text || email.replyTo || email.deliveryError)) {
-			// A provider's error message can quote the recipient, so it goes too.
-			await outbox().put({ ...email, html: '', text: '', replyTo: null, deliveryError: undefined });
-			trimmedEmails++;
-		}
-	}
-	return { bookings: changedBookings, enquiries: removedEnquiries, emails: trimmedEmails };
-}
-
-const SWEEP_META_ID = 'retention-sweep';
-
-/**
- * sweepPersonalData at most once per Split day. The retention periods are in
- * days, so a second run the same day finds nothing new, and skipping it saves
- * reading every booking, enquiry and email on each dashboard load (Netlify
- * credits). Null when it already ran today.
- */
-export async function sweepPersonalDataDaily(now: Date = new Date()): Promise<Awaited<ReturnType<typeof sweepPersonalData>> | null> {
-	const today = businessDate(now);
-	const last = await meta().get(SWEEP_META_ID);
-	if (last?.value === today) return null;
-	const result = await sweepPersonalData(now);
-	await meta().put({ id: SWEEP_META_ID, value: today });
-	return result;
-}
+export { RETENTION_DAYS, sweepPersonalData, sweepPersonalDataDaily } from './retention';
+export { quoteExpired, sendWaitingDigest, waitingForConfirmation, WAITING_DIGEST_DAILY_CAP } from './waiting';

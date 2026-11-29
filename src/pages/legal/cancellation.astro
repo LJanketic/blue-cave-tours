@@ -3,23 +3,25 @@ export const prerender = true;
 
 import LegalLayout from '../../layouts/LegalLayout.astro';
 import Notice from '../../components/ui/Notice.astro';
-import { CANCELLATION_HOURS, WEATHER_NOTICE_HOURS, WEATHER_REFUND_DAYS } from '../../config/cancellation';
+import { CANCELLATION_HOURS, WEATHER_REFUND_DAYS } from '../../config/cancellation';
+import { arriveOnTimeTours } from '../../lib/arrival-tours';
 import { SITE_EMAIL, SITE_NAME, SITE_PHONE_DISPLAY } from '../../config/site';
 
 // Follows sections 4, 5 and 8 of the operator's Terms & Conditions of 19.10.2026.
 
-// OPERATOR: the private charter section below (30% non-refundable deposit, staged
-// refunds of the balance) conflicts with the Terms of 19.10.2026, which say "A booking
-// is confirmed only after full payment" and mention no deposit. Since 8 Nov 2026 every
-// fixed-route private tour is paid in full online (src/config/private.ts), and Mare said
-// on 5 Nov that private cancellation is 48 h like group. Decide whether the deposit
-// applies, then update or remove this section and its summary line.
+// Private experiences (§3): full payment at booking and the same 48 h free cancellation
+// as group tours, as the site charges and Mare said on 5 Nov 2026. This replaces the old
+// 30% deposit table (C1). OPERATOR: confirm in one line (Q1); a lawyer reviews it before
+// real payments go live.
+
+// Tours whose guests come for the departure itself, not 15 minutes early (Mare, 8 Nov 2026).
+const onTime = arriveOnTimeTours();
 
 const SECTIONS = [
 	{ id: 'overview', title: 'Overview' },
 	{ id: 'group', title: 'Your cancellation' },
 	{ id: 'arrival', title: 'Arriving on time' },
-	{ id: 'private', title: 'Private charters' },
+	{ id: 'private', title: 'Private experiences' },
 	{ id: 'weather', title: 'When we cancel' },
 	{ id: 'itinerary', title: 'Route changes' },
 	{ id: 'refunds', title: 'Refunds' },
@@ -31,7 +33,7 @@ const SUMMARY = [
 	`Cancel ${CANCELLATION_HOURS}h or more before departure: full refund, no questions`,
 	`Cancel within ${CANCELLATION_HOURS}h, no-show or late arrival: non-refundable`,
 	`We cancel: reschedule, take an alternative tour, or a full refund within ${WEATHER_REFUND_DAYS} days`,
-	'Private charter deposits are non-refundable',
+	'Private experiences: paid in full at booking, same free cancellation',
 	`Cancel in writing to ${SITE_EMAIL}; complaints within 7 days of the tour`,
 ];
 ---
@@ -93,6 +95,7 @@ const SUMMARY = [
 		<h2><i class="ti ti-clock" aria-hidden="true"></i> 2. Arriving on time</h2>
 		<p>
 			Please arrive at the meeting point at least 15 minutes before departure.
+			{onTime.map((t) => <> For the {t.title}, be there for the {t.time} departure itself.</>)}
 		</p>
 		<Notice tone="warn"><p>
 				The boat cannot wait for late arrivals. If you don't arrive on time, it counts as a no-show, without
@@ -101,40 +104,38 @@ const SUMMARY = [
 	</section>
 
 	<section id="private">
-		<h2><i class="ti ti-crown" aria-hidden="true"></i> 3. Private charters</h2>
+		<h2><i class="ti ti-crown" aria-hidden="true"></i> 3. Private experiences</h2>
+		<p>
+			A private experience is paid in full when you book. The same cancellation terms apply as for group
+			tours:
+		</p>
 		<div class="table-wrap">
 			<table class="legal-table">
 				<thead>
 					<tr>
 						<th>Notice given</th>
-						<th>Deposit (30%)</th>
-						<th>Balance</th>
+						<th>Refund</th>
 					</tr>
 				</thead>
 				<tbody>
 					<tr>
-						<td>More than 14 days before</td>
-						<td>Non-refundable</td>
-						<td>Full refund</td>
+						<td>{CANCELLATION_HOURS} hours or more before departure</td>
+						<td>100% — full refund</td>
 					</tr>
 					<tr>
-						<td>7–14 days before</td>
-						<td>Non-refundable</td>
-						<td>50% refund</td>
+						<td>Less than {CANCELLATION_HOURS} hours before departure</td>
+						<td>0% — non-refundable</td>
 					</tr>
 					<tr>
-						<td>Less than 7 days before</td>
-						<td>Non-refundable</td>
-						<td>Non-refundable</td>
-					</tr>
-					<tr>
-						<td>No show</td>
-						<td>Non-refundable</td>
-						<td>Non-refundable</td>
+						<td>No-show or late arrival</td>
+						<td>0% — non-refundable</td>
 					</tr>
 				</tbody>
 			</table>
 		</div>
+		<p>
+			A custom day planned on request (Create Your Perfect Day) follows the terms in the quote we send you.
+		</p>
 	</section>
 
 	<section id="weather">
@@ -149,8 +150,7 @@ const SUMMARY = [
 			<li>a full refund of the amount paid, within {WEATHER_REFUND_DAYS} days.</li>
 		</ul>
 		<Notice tone="info"><p>
-				If we cancel for weather, we'll tell you at least {WEATHER_NOTICE_HOURS} hours before the scheduled
-				departure.
+				If we cancel for weather, we'll tell you as soon as we know, before the scheduled departure.
 			</p></Notice>
 	</section>
 

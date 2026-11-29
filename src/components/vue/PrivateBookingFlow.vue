@@ -19,9 +19,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { MAX_GUESTS, departureLabel as formatDeparture, guestSummaryFromCounts, parseIsoDate } from '../../lib/booking';
 import { bookingClosed, businessDate, dayClosed } from '../../lib/bookings/dates';
 import { formatEuro, lineItemsTotal, privateLineItems, seasonPriceLabel } from '../../lib/price';
-import { isInSeason, seasonFor } from '../../config/season';
+import { isInSeason, seasonFor, withinHorizon } from '../../config/season';
 import { CHARTER_DEFAULT_TIME, CHARTER_EARLIEST_TIME, CHARTER_LATEST_TIME, CHARTER_TIME_RE } from '../../config/charter';
-import { DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, PRIVATE_EXTRAS, PRIVATE_PICKUPS, privatePickup } from '../../config/private';
+import { CANCELLATION_CARD } from '../../config/cancellation';
+import { DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, privatePickup, type PrivateLists } from '../../config/private';
 import { EMAIL_RE, HONEYPOT_FIELD, PHONE_RE } from '../../lib/contact-validation';
 import { setStepBarRequest } from '../../client/step-bar';
 import type { AgeBands } from '../../types/tour';
@@ -54,6 +55,12 @@ const props = defineProps<{
 	charterHours: number;
 	cancellationHref: string;
 	turnstileSiteKey: string;
+	/**
+	 * What may be sold (PRIVATE_LISTS), passed from the server. PAYMENTS_MODE
+	 * isn't a PUBLIC_ variable, so the browser can't work this out itself and
+	 * would fall back to the demo lists, unconfirmed extras included.
+	 */
+	lists: PrivateLists;
 }>();
 
 const NOTES_MAX = 500;
@@ -112,20 +119,20 @@ const departureText = computed(() => (slot.value ? formatDeparture([{ time: prop
  * pick-up has no price, so the boat and extras are shown and the total is a quote.
  */
 const priceDate = computed(() => date.value ?? today.value);
-const items = computed(() => privateLineItems(props.tourSlug, priceDate.value, extras.value, isRequest.value ? DEFAULT_PICKUP_ID : pickup.value) ?? []);
+const items = computed(() => privateLineItems(props.tourSlug, priceDate.value, extras.value, isRequest.value ? DEFAULT_PICKUP_ID : pickup.value, props.lists) ?? []);
 const total = computed(() => lineItemsTotal(items.value));
 const dateSeason = computed(() => (date.value ? seasonFor(date.value) : null));
 const boatPrice = computed(() => items.value[0]?.amount ?? null);
 
 /** Board 05: one dropdown, each point with its fee ("Zenta Marina, Split · +€30"). */
 const pickupOptions = [
-	...PRIVATE_PICKUPS.map((p) => ({ value: p.id, label: `${p.label} · ${p.price ? `+${formatEuro(p.price)}` : 'Included'}` })),
+	...props.lists.pickups.map((p) => ({ value: p.id, label: `${p.label} · ${p.price ? `+${formatEuro(p.price)}` : 'Included'}` })),
 	{ value: OTHER_PICKUP_ID, label: 'Other pickup location · On request' },
 ];
 /** What the chosen point means for the price, under the dropdown. */
 const pickupNote = computed(() => {
 	if (isOtherPickup.value) return 'Must be arranged with the captain beforehand. We\'ll send you a quote.';
-	const point = privatePickup(pickup.value);
+	const point = privatePickup(pickup.value, props.lists);
 	return point?.price ? `${point.desc ? `${point.desc}. ` : ''}+${formatEuro(point.price)}, added to your total.` : 'Meeting point included in the price.';
 });
 
@@ -137,7 +144,7 @@ const notesText = computed(() =>
 			: 'The price is for the whole boat with skipper, whatever the number of guests.',
 );
 
-const pickupLabel = computed(() => (isOtherPickup.value ? pickupPlace.value.trim() || 'Other pickup location' : (privatePickup(pickup.value)?.label ?? '')));
+const pickupLabel = computed(() => (isOtherPickup.value ? pickupPlace.value.trim() || 'Other pickup location' : (privatePickup(pickup.value, props.lists)?.label ?? '')));
 
 const summaryRows = computed(() => {
 	const rows = [
@@ -290,7 +297,7 @@ async function submit() {
 				...guests,
 				...contact,
 				// A listed spot other than the Riva goes by name, so the quote can include it.
-				pickup: isOtherPickup.value ? pickupPlace.value : pickup.value === DEFAULT_PICKUP_ID ? '' : (privatePickup(pickup.value)?.label ?? ''),
+				pickup: isOtherPickup.value ? pickupPlace.value : pickup.value === DEFAULT_PICKUP_ID ? '' : (privatePickup(pickup.value, props.lists)?.label ?? ''),
 				extras: extras.value,
 				[HONEYPOT_FIELD]: '',
 				_startedAt: startedAt.value,
@@ -337,7 +344,7 @@ async function restore() {
 		if (res.status !== 200) return;
 		const d = (await res.json()) as Record<string, unknown>;
 		if (d.tourSlug !== props.tourSlug || d.kind !== 'private') return;
-		if (typeof d.date === 'string' && d.date >= businessDate() && isInSeason(d.date)) {
+		if (typeof d.date === 'string' && d.date >= businessDate() && isInSeason(d.date) && withinHorizon(d.date, businessDate())) {
 			date.value = d.date;
 			calendar.value?.showSelected();
 		}
@@ -350,8 +357,8 @@ async function restore() {
 			children.value = c;
 			infants.value = i;
 		}
-		if (Array.isArray(d.extras)) extras.value = PRIVATE_EXTRAS.filter((x) => (d.extras as unknown[]).includes(x.id)).map((x) => x.id);
-		if (typeof d.pickup === 'string' && privatePickup(d.pickup)) pickup.value = d.pickup;
+		if (Array.isArray(d.extras)) extras.value = props.lists.extras.filter((x) => (d.extras as unknown[]).includes(x.id)).map((x) => x.id);
+		if (typeof d.pickup === 'string' && privatePickup(d.pickup, props.lists)) pickup.value = d.pickup;
 		for (const [key, target] of [['firstName', firstName], ['lastName', lastName], ['email', email], ['phone', phone], ['notes', notes]] as const) {
 			if (typeof d[key] === 'string') target.value = d[key] as string;
 		}
@@ -441,12 +448,12 @@ onUnmounted(() => clearInterval(clock));
 		</section>
 
 		<!-- Only once the operator has priced an extra (src/config/private.ts). -->
-		<section v-if="PRIVATE_EXTRAS.length" class="flow__card" aria-labelledby="extras-heading">
+		<section v-if="lists.extras.length" class="flow__card" aria-labelledby="extras-heading">
 			<h2 id="extras-heading" class="flow__title"><i class="ti ti-star" aria-hidden="true"></i> Add extras <span class="flow__optional">— optional</span></h2>
 			<p class="flow__sub">Per-booking add-ons, all prepared before you arrive.</p>
 			<fieldset class="extras">
 				<legend class="sr-only">Extras</legend>
-				<label v-for="extra in PRIVATE_EXTRAS" :key="extra.id" class="extras__card" :class="{ 'is-on': extras.includes(extra.id) }">
+				<label v-for="extra in lists.extras" :key="extra.id" class="extras__card" :class="{ 'is-on': extras.includes(extra.id) }">
 					<span v-if="extra.icon" class="extras__icon" aria-hidden="true"><i :class="`ti ti-${extra.icon}`"></i></span>
 					<span class="extras__text">
 						<span class="extras__label">{{ extra.label }}</span>
@@ -526,7 +533,7 @@ onUnmounted(() => clearInterval(clock));
 			<Button :href="`/tours/${tourSlug}/`" variant="secondary" block>← Back to tour</Button>
 			<p class="flow__policy">
 				<i class="ti ti-shield-check" aria-hidden="true"></i>
-				Private experiences have <a :href="cancellationHref">their own cancellation terms</a>.
+				<a :href="cancellationHref">{{ CANCELLATION_CARD }} departure</a>.
 			</p>
 		</div>
 	</form>

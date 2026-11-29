@@ -118,3 +118,17 @@ describe('public/_redirects', () => {
 		for (const [, to] of rules) expect(to.split('?')[0].endsWith('/'), to).toBe(true);
 	});
 });
+
+// W1-D: itinerary stops link to their destination page, so every destination has tour links in.
+describe('itinerary destination links', () => {
+	const slugs = new Set(destinations.map((d) => d.slug));
+	const linked = tours.flatMap((tour) => tour.itinerary.flatMap((stop) => (stop.destination ? [stop.destination] : [])));
+
+	it('only link to destinations that exist', () => {
+		for (const slug of linked) expect(slugs.has(slug), slug).toBe(true);
+	});
+
+	it('reach every destination from at least one tour', () => {
+		for (const slug of slugs) expect(linked, slug).toContain(slug);
+	});
+});

@@ -98,7 +98,7 @@ export const destinations: Destination[] = [
 			'May through September offers the most reliable calm seas for cave entry. July and August are busiest. Book early for morning slots.',
 		geo: [
 			{ label: 'Distance from Split', value: '~50 km by sea' },
-			{ label: 'Travel time by boat', value: '~1.5–2 hours' },
+			{ label: 'Travel time by boat', value: '~1 h 40 min' }, // Mare, 6 Nov 2026 (Q12)
 			{ label: 'Island', value: 'Biševo, near Vis' },
 			{ label: 'How we get there', value: 'Speedboat via Vis channel' },
 		],
@@ -312,7 +312,7 @@ export const destinations: Destination[] = [
 			'June through September is prime lagoon season. Morning tours offer softer light; afternoon slots suit late risers.',
 		geo: [
 			{ label: 'Distance from Split', value: '~15 km by sea' },
-			{ label: 'Travel time by boat', value: '~45 min' },
+			{ label: 'Travel time by boat', value: '~25–30 min' }, // Mare, 6 Nov 2026 (Q12)
 			{ label: 'Area', value: 'Drvenik Veli' },
 			{ label: 'How we get there', value: 'Coastal run from Split harbour' },
 		],
@@ -362,7 +362,7 @@ export const destinations: Destination[] = [
 			'May through September offers the warmest, calmest swimming. The beach can get busy in July and August, especially around midday.',
 		geo: [
 			{ label: 'Distance from Split', value: '~40 km by sea' },
-			{ label: 'Travel time by boat', value: '~1–1.5 hours' },
+			{ label: 'Travel time by boat', value: '~1 hour' }, // Mare, 6 Nov 2026 (Q12)
 			{ label: 'Island', value: 'Brač' },
 			{ label: 'How we get there', value: 'Speedboat direct from Split' },
 		],
@@ -457,6 +457,7 @@ export const destinations: Destination[] = [
 		geo: [
 			{ label: 'Distance from Split', value: '~110 km by sea' },
 			{ label: 'Position on route', value: 'Between Hvar and Dubrovnik' },
+			{ label: 'Travel time from Split', value: '~2 hours' }, // Mare, 6 Nov 2026 (Q12)
 			{ label: 'Island', value: 'Korčula' },
 			{ label: 'How we get there', value: 'Speedboat, one-way Dubrovnik tour' },
 		],

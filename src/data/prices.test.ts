@@ -54,8 +54,8 @@ describe('FAQ private boat sentence', () => {
 
 	it('names each tour when the prices differ', () => {
 		const sentence = privateBoatSentence({
-			'blue-cave-hvar-5-islands': { boat: { low: 1500, peak: 2000 } },
-			'golden-horn-brac-hvar': { boat: { low: 1200, peak: 1200 } },
+			'blue-cave-hvar-5-islands': { boat: { low: 1500, peak: 2000 }, confirmed: true },
+			'golden-horn-brac-hvar': { boat: { low: 1200, peak: 1200 }, confirmed: true },
 		});
 		expect(sentence).toBe(
 			'A private Blue Cave boat is €1,500 (low season) or €2,000 (peak); a private Golden Horn boat is €1,200; other private experiences are quoted on request.',
@@ -64,7 +64,7 @@ describe('FAQ private boat sentence', () => {
 
 	it('falls back to "on request" with no pay-now tour, and refuses a tour it has no name for', () => {
 		expect(privateBoatSentence({})).toBe('Private experiences are quoted on request.');
-		expect(() => privateBoatSentence({ 'no-such-tour': { boat: { low: 1, peak: 2 } } })).toThrow(/no-such-tour/);
+		expect(() => privateBoatSentence({ 'no-such-tour': { boat: { low: 1, peak: 2 }, confirmed: true } })).toThrow(/no-such-tour/);
 	});
 });
 

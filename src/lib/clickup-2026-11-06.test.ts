@@ -15,7 +15,7 @@ describe('Weather update', () => {
 	});
 
 	it('leaves the full policy, with its figures, for the FAQ and the legal page', () => {
-		expect(CANCELLATION_WEATHER).toContain('at least 4 hours before departure');
+		expect(CANCELLATION_WEATHER).toContain("we'll let you know before departure");
 	});
 });
 

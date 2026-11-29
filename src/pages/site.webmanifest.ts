@@ -14,6 +14,9 @@ export const GET: APIRoute = () => {
 		icons: [
 			{ src: FAVICON_PATH, sizes: 'any', type: 'image/svg+xml' },
 			{ src: APPLE_TOUCH_ICON_PATH, sizes: '180x180', type: 'image/png' },
+			// Rendered from favicon.svg (W1-D): Android and Lighthouse want 192 and 512 PNGs.
+			{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+			{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
 		],
 	};
 

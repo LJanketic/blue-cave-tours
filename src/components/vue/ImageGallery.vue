@@ -35,6 +35,8 @@ const hydrated = ref(false);
 const dialog = ref<HTMLDialogElement | null>(null);
 const index = ref(0);
 const current = computed(() => realPhotos.value[index.value]);
+/** Set on the first open, so the full-size photo isn't fetched with the page (W1-D); it stays loaded after that. */
+const opened = ref(false);
 let opener: HTMLElement | null = null;
 
 function fullSrc(photo: GalleryViewPhoto): string | undefined {
@@ -57,6 +59,7 @@ function activate(at: number, event: Event) {
 async function open(at: number, event: Event) {
 	opener = event.currentTarget as HTMLElement;
 	index.value = at;
+	opened.value = true;
 	dialog.value?.showModal();
 	document.documentElement.style.overflow = 'hidden';
 	await nextTick();
@@ -200,7 +203,7 @@ onBeforeUnmount(() => {
 					<i class="ti ti-chevron-left" aria-hidden="true"></i>
 				</button>
 				<div class="gallery-ui__frame">
-					<img v-if="current" :key="current.src" class="gallery-ui__full" :src="current.src" :srcset="current.srcset" sizes="100vw" :alt="current.alt" />
+					<img v-if="current && opened" :key="current.src" class="gallery-ui__full" :src="current.src" :srcset="current.srcset" sizes="100vw" :alt="current.alt" />
 				</div>
 				<button v-if="count > 1" type="button" class="gallery-ui__btn gallery-ui__next" aria-label="Next photo" @click="step(1)">
 					<i class="ti ti-chevron-right" aria-hidden="true"></i>

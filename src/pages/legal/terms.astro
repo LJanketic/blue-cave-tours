@@ -5,6 +5,10 @@ import LegalLayout from '../../layouts/LegalLayout.astro';
 import Notice from '../../components/ui/Notice.astro';
 import { CANCELLATION_HOURS } from '../../config/cancellation';
 import { IMPRINT } from '../../config/legal';
+import { arriveOnTimeTours } from '../../lib/arrival-tours';
+
+// Tours whose guests come for the departure itself, not 15 minutes early (Mare, 8 Nov 2026).
+const onTime = arriveOnTimeTours();
 import { SITE_EMAIL, SITE_NAME } from '../../config/site';
 
 const SECTIONS = [
@@ -60,7 +64,11 @@ const mail = `mailto:${SITE_EMAIL}`;
 
 	<section id="payment">
 		<h2><i class="ti ti-credit-card" aria-hidden="true"></i> 2. Reservations &amp; payment</h2>
-		<p><strong>Confirmation:</strong> A booking is confirmed only after full payment is received.</p>
+		{/* OPERATOR (W0 offline confirmation): while online payment isn't open, staff confirm a booking by email and arrange payment with the guest. Confirm this wording. */}
+		<p>
+			<strong>Confirmation:</strong> A booking is confirmed once full payment is received. Where online
+			payment isn't available, we confirm your booking by email and contact you about payment.
+		</p>
 		<p>
 			<strong>Voucher:</strong> Upon successful payment, you will receive a confirmation email with a
 			digital voucher and tour details.
@@ -96,7 +104,7 @@ const mail = `mailto:${SITE_EMAIL}`;
 			made less than {CANCELLATION_HOURS} hours before departure.
 		</p>
 		<Notice tone="warn"><p>
-				Guests are required to arrive at the meeting point at least 15 minutes before departure. The boat
+				Guests are required to arrive at the meeting point at least 15 minutes before departure{onTime.map((t) => <>; for the {t.title}, by the {t.time} departure itself</>)}. The boat
 				cannot wait for late arrivals, and failure to arrive on time will be considered a no-show without
 				refund.
 			</p></Notice>

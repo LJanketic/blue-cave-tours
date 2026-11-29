@@ -1,7 +1,9 @@
 import { MAX_GUESTS, supportsInstantBook } from '../booking';
 import { businessDate } from '../bookings/dates';
 import { newBookingRef, newId } from '../bookings/ids';
-import { bookings, enquiries, nextCounterValue, outbox, resetCounter, type Booking, type Enquiry } from '../bookings/store';
+import { bookingRefs, bookings, clearLedgers, deployContext, enquiries, outbox, resetCounter, type Booking, type Enquiry } from '../bookings/store';
+import { resetCapacityBackfill } from '../bookings/capacity';
+import { DEMO_INVOICE_COUNTER, INVOICE_COUNTER, issueDemoInvoice } from '../bookings/service';
 import { computeBookingTotal, formatEuro, lineItemsFor } from '../price';
 import { TERMS_VERSION } from '../../config/legal';
 import { PAYMENTS_ARE_DEMO } from '../../config/payments';
@@ -12,8 +14,10 @@ import { routeById } from '../../config/charter';
  * "Load demo data" in the admin: a believable spread of bookings around
  * today so the manifest and lists aren't empty when showing the admin.
  * Records are flagged `sample` and no emails are sent for them. Tomorrow has
- * one overbooked boat on purpose (13 of 14 taken, then a booking for 4 adults
- * and an infant), so the overbooking warnings can be shown.
+ * one boat with more guests than seats (13 of 14 taken, then a booking for 4
+ * adults and an infant). Demo data holds no seats (capacity.ts
+ * heldOutOfCapacity) and the overbooking warnings follow the seats held, so
+ * that boat shows its 18 guests but no warning.
  */
 
 const GUESTS: [first: string, last: string, phone: string][] = [
@@ -52,7 +56,7 @@ const PLAN: [number, number, number, number, number, Booking['status'], Booking[
 	[1, 1, 8, 1, 0, 'confirmed', 'paid'],
 	[1, 3, 9, 2, 2, 'confirmed', 'paid'],
 	[1, 0, 1, 2, 0, 'cancelled', 'refunded'],
-	// The overbooked boat: Ferrari and Wagner book early (13 of 14 seats), Smith pays last for 4 adults and an infant.
+	// More guests than seats: Ferrari and Wagner book early (13 of 14 seats), Smith pays last for 4 adults and an infant.
 	[1, 2, 11, 4, 2, 'confirmed', 'paid'],
 	[1, 2, 13, 7, 0, 'confirmed', 'paid'],
 	[1, 2, 15, 4, 0, 'confirmed', 'paid'],
@@ -191,7 +195,7 @@ async function loadSampleCharters(now: Date): Promise<number> {
 				email,
 				phone,
 				customerNotes: notes,
-				invoice: paid ? { number: `${await nextCounterValue('invoice')}/HBC1/1`, jir: newId(), zki: newId().replace(/-/g, ''), issuedAt: paidAt } : null,
+				invoice: paid ? await issueDemoInvoice(new Date(paidAt)) : null,
 				staffNotes: [],
 				history: [
 					{ at: quotedAt, by: 'demo data', action: `Quote sent: ${formatEuro(price)}, valid 3 days` },
@@ -201,13 +205,29 @@ async function loadSampleCharters(now: Date): Promise<number> {
 			};
 			enquiry.quoteBookingId = booking.id;
 			await bookings().put(booking);
+			await bookingRefs().put({ id: booking.ref, bookingId: booking.id });
 		}
 		await enquiries().put(enquiry);
 	}
 	return CHARTERS.length;
 }
 
+/**
+ * Whether "Load demo data" and "Delete everything" may run: only while
+ * payments are a demo, and never on production (B2). There, guests already
+ * book for real (and staff confirm them by email): sample bookings would sit
+ * among them, and "Delete everything" would delete theirs too. Deploy
+ * previews, branch deploys, `astro dev` and the Playwright server have their
+ * own stores (scopedName) and keep both.
+ */
+export function demoDataAllowed(): boolean {
+	return PAYMENTS_ARE_DEMO && deployContext() !== 'production';
+}
+
 export async function loadSampleData(now: Date = new Date()): Promise<{ bookings: number; enquiries: number }> {
+	// Sample bookings would land among real ones and in the accounts: refuse once payments are live.
+	if (!PAYMENTS_ARE_DEMO) throw new Error('loadSampleData is for the payment showcase only');
+	if (!demoDataAllowed()) throw new Error('loadSampleData is refused on production: it would mix with real bookings');
 	const tours = getAllTours().filter(supportsInstantBook);
 	const store = bookings();
 
@@ -250,19 +270,14 @@ export async function loadSampleData(now: Date = new Date()): Promise<{ bookings
 			email: `${firstName}.${lastName}`.toLowerCase().normalize('NFD').replace(/[^\w.]/g, '') + '@example.com',
 			phone,
 			customerNotes: guestIndex === 2 && offset === 0 ? 'One child is 4 years old, do you have a small life jacket?' : '',
-			invoice: paid
-				? {
-						number: `${await nextCounterValue('invoice')}/HBC1/1`,
-						jir: newId(),
-						zki: newId().replace(/-/g, ''),
-						issuedAt: createdAt,
-					}
-				: null,
+			// The demo's own DEMO- series: sample data never uses a real invoice number.
+			invoice: paid ? await issueDemoInvoice(new Date(createdAt)) : null,
 			staffNotes: [],
 			history: [{ at: createdAt, by: 'demo data', action: 'Sample booking created' }],
 			sample: true,
 		};
 		await store.put(booking);
+		await bookingRefs().put({ id: booking.ref, bookingId: booking.id });
 	}
 
 	for (const [index, enquiry] of ENQUIRIES.entries()) {
@@ -275,16 +290,23 @@ export async function loadSampleData(now: Date = new Date()): Promise<{ bookings
 		});
 	}
 	const charters = await loadSampleCharters(now);
+	// Demo data holds no seats (capacity.ts heldOutOfCapacity), so the capacity ledgers are left as they are.
 	return { bookings: PLAN.length + CHARTERS.filter((c) => c[10] !== 'new').length, enquiries: ENQUIRIES.length + charters };
 }
 
-/** Deletes everything: bookings, enquiries, the outbox and the invoice counter. Showcase only. */
+/** Deletes everything: bookings, enquiries, the outbox, the invoice counters and the seat ledgers. Showcase only. */
 export async function clearAllData(): Promise<void> {
 	// Real bookings and invoice numbers must survive: refuse once payments are live.
 	if (!PAYMENTS_ARE_DEMO) throw new Error('clearAllData is for the payment showcase only');
-	await resetCounter('invoice');
-	for (const collection of [bookings(), enquiries(), outbox()]) {
+	// On production it would delete real guests' bookings too, paid or waiting for staff to confirm.
+	if (!demoDataAllowed()) throw new Error('clearAllData is refused on production: it would delete real bookings');
+	await resetCounter(DEMO_INVOICE_COUNTER);
+	// Demo payments took numbers from the real series until November 2026; while payments are a demo, start it again too.
+	await resetCounter(INVOICE_COUNTER);
+	for (const collection of [bookings(), enquiries(), outbox(), bookingRefs()]) {
 		const records = await collection.list();
 		await Promise.all(records.map((record) => collection.delete(record.id)));
 	}
+	await clearLedgers();
+	await resetCapacityBackfill();
 }

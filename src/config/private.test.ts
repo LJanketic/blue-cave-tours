@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tours } from '../data/tour-catalog';
-import { DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, PRIVATE_EXTRAS, PRIVATE_PICKUPS, PRIVATE_TOURS, privateDepartureTimes, privatePickup, privateTour } from './private';
+import { ALL_PRIVATE_LISTS, DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, PRIVATE_EXTRAS, PRIVATE_PICKUPS, PRIVATE_TOURS, privateDepartureTimes, privatePickup, privateTour, sellablePrivateLists, unconfirmedPrivateValues } from './private';
 import { CHARTER_ROUTES } from './charter';
 import { charterUrl } from './routes';
 import { offersPrivateFlow, supportsPrivateBook } from '../lib/booking';
@@ -48,15 +48,17 @@ describe('PRIVATE_TOURS', () => {
 	});
 
 	it('sells every fixed-route private tour at €1,200 a boat, up to an 11:00 departure (Mare, 8 Nov 2026)', () => {
+		// Mare's "od €1,200" is a floor, not a confirmed price: demo only.
 		const boat = { low: 1200, peak: 1200 };
+		const confirmed = false;
 		expect(PRIVATE_TOURS).toEqual({
-			'blue-cave-hvar-5-islands': { boat, latestDeparture: '11:00' },
-			'golden-horn-brac-hvar': { boat, latestDeparture: '11:00' },
-			'hvar-red-rocks-pakleni': { boat, latestDeparture: '11:00' },
-			'blue-lagoon-morning': { boat, latestDeparture: '11:00' },
+			'blue-cave-hvar-5-islands': { boat, latestDeparture: '11:00', confirmed },
+			'golden-horn-brac-hvar': { boat, latestDeparture: '11:00', confirmed },
+			'hvar-red-rocks-pakleni': { boat, latestDeparture: '11:00', confirmed },
+			'blue-lagoon-morning': { boat, latestDeparture: '11:00', confirmed },
 			// Leaves at 14:30, after the 11:00 latest: its usual time only.
-			'blue-lagoon-afternoon': { boat },
-			'dubrovnik-one-way': { boat, latestDeparture: '11:00' },
+			'blue-lagoon-afternoon': { boat, confirmed },
+			'dubrovnik-one-way': { boat, latestDeparture: '11:00', confirmed },
 		});
 	});
 
@@ -126,6 +128,35 @@ describe('extras and pick-ups', () => {
 		expect(privatePickup(DEFAULT_PICKUP_ID)?.price).toBe(0);
 		expect(privatePickup(OTHER_PICKUP_ID)).toBeNull();
 		expect(PRIVATE_PICKUPS.some((p) => p.id === OTHER_PICKUP_ID)).toBe(false);
+	});
+});
+
+// No invented content (W1-B): a placeholder may be sold in the demo, never for real money.
+describe('placeholder safety', () => {
+	it('sells everything in demo mode, so the showcase is unchanged', () => {
+		expect(sellablePrivateLists(ALL_PRIVATE_LISTS, 'demo')).toBe(ALL_PRIVATE_LISTS);
+	});
+
+	it('sells only confirmed values once payments are live', () => {
+		const live = sellablePrivateLists(ALL_PRIVATE_LISTS, 'live');
+		for (const tour of Object.values(live.tours)) expect(tour.confirmed).toBe(true);
+		for (const item of [...live.extras, ...live.pickups]) expect(item.confirmed, item.id).toBe(true);
+	});
+
+	it('keeps the free Riva meeting point live, so a live private request still has a pick-up', () => {
+		expect(sellablePrivateLists(ALL_PRIVATE_LISTS, 'live').pickups.map((p) => p.id)).toContain(DEFAULT_PICKUP_ID);
+	});
+
+	it('treats the €1,200 boat, champagne and the paid pick-ups as placeholders until the operator confirms them', () => {
+		const open = unconfirmedPrivateValues();
+		expect(open.filter((v) => v.startsWith('boat price:'))).toHaveLength(Object.keys(ALL_PRIVATE_LISTS.tours).length);
+		expect(open).toContain('extra: Champagne welcome');
+		expect(open.filter((v) => v.startsWith('pick-up:'))).toHaveLength(ALL_PRIVATE_LISTS.pickups.length - 1);
+	});
+
+	it('turns an unconfirmed tour into a quote request when live', () => {
+		const live = sellablePrivateLists(ALL_PRIVATE_LISTS, 'live');
+		expect(privateTour('blue-cave-hvar-5-islands', live)).toBeNull();
 	});
 });
 
