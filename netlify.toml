@@ -24,7 +24,8 @@
 # online payment isn't open yet. Read at build time.
 #
 # Because anyone can then book on a preview, previews never send real email
-# (W0 review S3): the shared Resend quota is 100 a day. Variables in this file
+# (W0 review S3), except to EMAIL_TEST_RECIPIENT when that is set for previews
+# in the Netlify UI (W2-D): the shared Resend quota is 100 a day. Variables in this file
 # only reach the BUILD, not the server function at runtime, and the email code
 # reads EMAIL_SENDING at runtime; so src/lib/email/send.ts also refuses to send
 # when the inlined deploy context is deploy-preview. This line keeps the build

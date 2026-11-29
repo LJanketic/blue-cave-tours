@@ -86,8 +86,14 @@ export async function sendWaitingDigest(siteOrigin: string, now: Date = new Date
 	let sent = false;
 	// Nothing new after all (staff confirmed or cancelled it first): no email.
 	if (fresh.size) {
-		await meta().put({ id: WAITING_DIGEST_LAST, value: JSON.stringify(waiting.map((b) => b.id)) });
 		const email = await sendEmail(adminWaitingDigestEmail(waiting, fresh, adminEmail(), `${siteOrigin}/admin/bookings/?show=waiting`, siteOrigin));
+		// Not delivered (Resend refused it, or the daily email cap): nothing counts as listed and DUE stays set,
+		// so the next hour's run tries again. 'outbox' (sending off) is the showcase's whole delivery: done.
+		if (email.delivery === 'failed') {
+			console.error(`[bookings] waiting digest not delivered, retried next hour: ${email.deliveryError ?? ''}`);
+			return false;
+		}
+		await meta().put({ id: WAITING_DIGEST_LAST, value: JSON.stringify(waiting.map((b) => b.id)) });
 		// The new ones link to it from their admin page: one write each, never fatal.
 		for (const id of fresh) {
 			await bookings()

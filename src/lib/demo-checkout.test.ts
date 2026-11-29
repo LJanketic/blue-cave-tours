@@ -7,6 +7,7 @@ import type { TourDetail } from '../types/tour';
 import { applyAdminAction, createPendingBooking, DEMO_INVOICE_COUNTER, finalizePaidBooking, INVOICE_COUNTER, notifyPaymentNotOpen } from './bookings/service';
 import { bookings, nextCounterValue, outbox, resetMemoryStore } from './bookings/store';
 import { loadSampleData } from './admin/sample-data';
+import { sendWaitingDigest } from './bookings/waiting';
 
 /**
  * The demo checkout gate (plan W0-A): on production, while payments are a
@@ -256,6 +257,27 @@ describe('notifyPaymentNotOpen', () => {
 		expect(stored?.invoice).toBeNull();
 		expect(stored?.paymentNotOpenNotifiedAt).toBe(NOW.toISOString());
 		expect(stored?.emailIds).toEqual([emails[0].id]);
+	});
+
+	it('tries the hourly list again next hour when it was not delivered (W2 review)', async () => {
+		vi.stubEnv('RESEND_API_KEY', 're_test');
+		vi.stubEnv('EMAIL_SENDING', 'on');
+		vi.stubEnv('CONTEXT', 'production');
+		vi.stubEnv('ADMIN_EMAIL', 'admin@example.com');
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"down"}', { status: 500 })));
+		try {
+			const booking = await pending();
+			expect(await notifyPaymentNotOpen(booking.id, 'https://example.test', NOW)).toBe(false);
+			expect((await outbox().list())[0].delivery).toBe('failed');
+
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('{"id":"r1"}', { status: 200 })));
+			expect(await sendWaitingDigest('https://example.test', new Date(NOW.getTime() + 3_600_000))).toBe(true);
+			const sent = (await outbox().list()).find((email) => email.delivery === 'sent');
+			expect(sent?.subject).toBe('1 booking waiting for confirmation (1 new)');
+		} finally {
+			vi.unstubAllEnvs();
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it('says nothing about a booking that is paid or cancelled', async () => {
