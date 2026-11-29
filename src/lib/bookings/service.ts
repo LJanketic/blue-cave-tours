@@ -152,6 +152,22 @@ export type CreateResult = { ok: true; booking: Booking } | { ok: false; error: 
  * knows (S-4). A departure without the seats left is refused ('full', see
  * capacity.ts); seats are not held until payment, which checks again.
  */
+/**
+ * The early capacity check when a booking is started. If the ledger can't be
+ * read (a storage error, or the first-run backfill failing), the booking goes
+ * ahead: nothing is paid yet, and payment claims the seats again
+ * (claimCapacity), which refuses an oversold departure. This matches the pay
+ * page and "Confirm, pay offline", which also carry on when the check fails.
+ */
+async function capacityErrorOrSkip(...args: Parameters<typeof capacityError>): ReturnType<typeof capacityError> {
+	try {
+		return await capacityError(...args);
+	} catch (err) {
+		console.error(`[booking ${args[0].tourSlug} ${args[0].date}] capacity not checked when starting the booking`, err);
+		return null;
+	}
+}
+
 export async function createPendingBooking(
 	tour: TourDetail,
 	input: NewBookingInput,
@@ -165,7 +181,7 @@ export async function createPendingBooking(
 	const adults = input.adults ?? 0;
 	const children = input.children;
 	const infants = input.infants ?? 0;
-	const full = await capacityError({ kind: 'group', tourSlug: tour.slug, date: input.date as string, slot: input.slot ?? '', adults, children, infants }, now);
+	const full = await capacityErrorOrSkip({ kind: 'group', tourSlug: tour.slug, date: input.date as string, slot: input.slot ?? '', adults, children, infants }, now);
 	if (full) return { ok: false, error: full };
 
 	// The tour date's season sets the price (seasonFor), never a total from the client.
@@ -221,7 +237,7 @@ async function createPendingPrivateBooking(tour: TourDetail, input: PrivateBooki
 	if (error) return { ok: false, error };
 	const date = input.date as string;
 	// The day's private boat(s) already sold: refused here, so the guest asks for a quote instead (capacity.ts).
-	const taken = await capacityError({ kind: 'private', tourSlug: tour.slug, date, slot: input.slot ?? '', adults: input.adults ?? 0, children: input.children, infants: input.infants ?? 0 }, now);
+	const taken = await capacityErrorOrSkip({ kind: 'private', tourSlug: tour.slug, date, slot: input.slot ?? '', adults: input.adults ?? 0, children: input.children, infants: input.infants ?? 0 }, now);
 	if (taken) return { ok: false, error: taken };
 	const lineItems = privateLineItems(tour.slug, date, input.extras, input.pickup, lists);
 	if (!lineItems) return { ok: false, error: 'private' };

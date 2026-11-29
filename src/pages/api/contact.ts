@@ -67,11 +67,6 @@ export const POST: APIRoute = async ({ request }) => {
 	}
 
 	const clientIp = getClientIp(request);
-	// Fails open: the honeypot, time check and Turnstile still apply (S-11).
-	const rateLimit = await checkRateLimit('contact', clientIp);
-	if (!rateLimit.ok) {
-		return reply(asForm, 429, { error: 'Too many requests, please try again later', code: 'busy' });
-	}
 
 	let raw: string | null;
 	try {
@@ -135,6 +130,13 @@ export const POST: APIRoute = async ({ request }) => {
 
 	if (fields.startedAt === null) {
 		return confirmFormResponse({ action: '/api/contact', fields: body });
+	}
+
+	// Counted only from here: everything above stores nothing, so a no-JS guest who fixes the form or
+	// passes the confirm step doesn't use up tries. Fails open: the honeypot, time check and Turnstile still apply (S-11).
+	const rateLimit = await checkRateLimit('contact', clientIp);
+	if (!rateLimit.ok) {
+		return reply(asForm, 429, { error: 'Too many requests, please try again later', code: 'busy' });
 	}
 
 	const turnstile = await verifyTurnstileToken(turnstileToken, clientIp);

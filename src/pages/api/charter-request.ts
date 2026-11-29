@@ -58,10 +58,6 @@ export const POST: APIRoute = async ({ request }) => {
 	}
 	const { asForm, fields } = body;
 
-	// Fails closed (S-11), unlike the contact form: a charter request asks staff for a quote.
-	const ip = getClientIp(request);
-	if (!(await checkRateLimit('charter', ip, { max: 5, failClosed: true })).ok) return reply(asForm, 429, { code: 'busy' });
-
 	const input = parseCharterRequest(fields, HONEYPOT_FIELD);
 	const bot = botCheck(input, asForm);
 	if (bot === 'silent') return reply(asForm, 200, { ok: true });
@@ -71,6 +67,11 @@ export const POST: APIRoute = async ({ request }) => {
 	if (error) return reply(asForm, 400, { code: error });
 	// A plain form post without a start time: one confirm click first, then the time check applies (S5).
 	if (bot === 'confirm') return confirmFormResponse({ action: '/api/charter-request', fields });
+
+	// Counted only from here: everything above stores nothing, so a no-JS guest who fixes the form or
+	// passes the confirm step doesn't use up tries. Fails closed (S-11), unlike the contact form: a charter request asks staff for a quote.
+	const ip = getClientIp(request);
+	if (!(await checkRateLimit('charter', ip, { max: 5, failClosed: true })).ok) return reply(asForm, 429, { code: 'busy' });
 
 	// Enforced once both Turnstile keys are set (src/lib/turnstile.ts). Required before go-live (S-6).
 	const token = typeof (fields.turnstileToken ?? fields['cf-turnstile-response']) === 'string' ? String(fields.turnstileToken ?? fields['cf-turnstile-response']).slice(0, 2048) : '';

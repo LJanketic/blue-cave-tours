@@ -7,9 +7,6 @@
 /** Free cancellation up to this many hours before departure. */
 export const CANCELLATION_HOURS = 48;
 
-/** If we cancel for safety, we tell guests at least this many hours before departure. */
-export const WEATHER_NOTICE_HOURS = 4;
-
 /** After a weather cancellation, the refund is paid within this many days. */
 export const WEATHER_REFUND_DAYS = 30;
 
@@ -18,9 +15,16 @@ export const CANCELLATION_SHORT = `Free cancellation up to ${CANCELLATION_HOURS}
 /** The tour page's booking card (board 03): the short form of CANCELLATION_SHORT. */
 export const CANCELLATION_CARD = `Free cancellation up to ${CANCELLATION_HOURS}h before`;
 
-/** Private experiences follow their own terms (legal/cancellation §3), so the 48h line never goes next to them. */
-export const CANCELLATION_PRIVATE_SHORT = 'Private experiences have their own cancellation terms';
+/**
+ * Private experiences: paid in full at booking, free cancellation up to 48 h,
+ * like group tours (Mare, 5 Nov 2026; legal/cancellation §3). Pending her
+ * one-line confirmation (Q1) before payments go live.
+ */
+export const CANCELLATION_PRIVATE_SHORT = CANCELLATION_CARD;
 export const CANCELLATION_PRIVATE_HREF = '/legal/cancellation/#private';
+
+/** Create Your Perfect Day (a custom day on request): legal/cancellation §3 says its terms are in the quote. */
+export const CANCELLATION_CUSTOM_DAY_SHORT = 'Cancellation terms are in your quote';
 
 export const CANCELLATION_WINDOW = `${CANCELLATION_HOURS} hours`;
 
@@ -41,4 +45,5 @@ export const CANCELLATION_FULL = `${CANCELLATION_FULL_PREFIX}${CANCELLATION_WIND
  */
 export const WEATHER_UPDATE_NOTE = "We'll contact you before departure if conditions change. If cancelled, you get a full refund or free rescheduling.";
 
-export const CANCELLATION_WEATHER = `If we cancel for safety reasons, we'll let you know at least ${WEATHER_NOTICE_HOURS} hours before departure. You choose: move to the next available date, switch to an alternative tour, or take a full refund, paid within ${WEATHER_REFUND_DAYS} days.`;
+// No notice period: the earlier "at least 4 hours" came from no operator doc (C10).
+export const CANCELLATION_WEATHER = `If we cancel for safety reasons, we'll let you know before departure. You choose: move to the next available date, switch to an alternative tour, or take a full refund, paid within ${WEATHER_REFUND_DAYS} days.`;

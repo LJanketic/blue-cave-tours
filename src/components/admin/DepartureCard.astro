@@ -13,7 +13,8 @@ type Props = { departure: Departure };
 const { departure: d } = Astro.props;
 
 // Seats still for sale: what the ledger holds, so a demo payment on production doesn't make the boat look full.
-const left = Math.max(0, d.capacity - d.seatsHeld);
+// A private boat has no seats to sell, even when its booking holds none (a demo payment on production).
+const left = d.private ? 0 : Math.max(0, d.capacity - d.seatsHeld);
 const fill = d.capacity ? Math.min(100, Math.round((d.seatsTaken / d.capacity) * 100)) : 0;
 const overById = new Map(d.overbookings.map((o) => [o.booking.id, o]));
 // A private booking paid when the day's private boats were all taken (manifest.ts findBoatlessPrivate).

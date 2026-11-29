@@ -166,6 +166,13 @@ describe('overbooking', () => {
 		]);
 		expect(day).toMatchObject({ guests: 17, free: 12, overbooked: 1 });
 	});
+
+	it('never counts free seats on a private boat, even one whose booking holds none', () => {
+		// Demo data holds no seats (heldOutOfCapacity), like a demo payment on production.
+		const day = summarizeDay('2027-07-15', [paid('p', '2027-07-01T10:00:00Z', 4, { kind: 'private', sample: true })]);
+		expect(day.departures[0]).toMatchObject({ private: true, seatsTaken: 4, seatsHeld: 0 });
+		expect(day.free).toBe(0);
+	});
 });
 
 describe('week schedule', () => {

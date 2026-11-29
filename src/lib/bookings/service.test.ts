@@ -128,9 +128,9 @@ describe('private experience (pay now)', () => {
 	const privateInput: PrivateBookingInput = { ...input, slot: '07:20', kind: 'private', extras: [], pickup: 'riva' };
 	// A made-up list, for tests only: the site has no latest departures, extras or priced pick-ups yet.
 	const lists: PrivateLists = {
-		tours: { 'blue-cave-hvar-5-islands': { boat: { low: 100, peak: 200 }, latestDeparture: '08:30' } },
-		extras: [{ id: 'test-extra', label: 'Test extra', desc: '', price: 10 }],
-		pickups: [{ id: 'riva', label: 'Riva', price: 0 }, { id: 'test-pickup', label: 'Test pick-up', price: 25 }],
+		tours: { 'blue-cave-hvar-5-islands': { boat: { low: 100, peak: 200 }, latestDeparture: '08:30', confirmed: true } },
+		extras: [{ id: 'test-extra', label: 'Test extra', desc: '', price: 10, confirmed: true }],
+		pickups: [{ id: 'riva', label: 'Riva', price: 0, confirmed: true }, { id: 'test-pickup', label: 'Test pick-up', price: 25, confirmed: true }],
 	};
 
 	it('takes the usual departure and 15-minute steps up to 11:00, and only listed extras and pick-ups, as the config stands', () => {

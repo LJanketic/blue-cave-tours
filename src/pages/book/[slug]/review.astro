@@ -9,7 +9,7 @@ export const prerender = false;
  */
 import { pageTitle } from '../../../config/site';
 import { TERMS_VERSION } from '../../../config/legal';
-import { CANCELLATION_FULL_PREFIX, CANCELLATION_FULL_SUFFIX, CANCELLATION_PRIVATE_HREF, CANCELLATION_PRIVATE_SHORT, CANCELLATION_SHORT, CANCELLATION_WINDOW } from '../../../config/cancellation';
+import { CANCELLATION_FULL_PREFIX, CANCELLATION_FULL_SUFFIX, CANCELLATION_PRIVATE_HREF, CANCELLATION_SHORT, CANCELLATION_WINDOW } from '../../../config/cancellation';
 import { PAYMENTS_ARE_DEMO } from '../../../config/payments';
 import { DEFAULT_PICKUP_ID, privatePickup } from '../../../config/private';
 import SiteLayout from '../../../layouts/SiteLayout.astro';
@@ -174,7 +174,8 @@ const thumb = thumbImage(getTourCardPhoto(tour));
 			{
 				isPrivate ? (
 					<p class="review__policy">
-						{CANCELLATION_PRIVATE_SHORT}: see <a href={CANCELLATION_PRIVATE_HREF}>section 3 of our cancellation policy</a>.
+						{CANCELLATION_FULL_PREFIX}<strong>{CANCELLATION_WINDOW}</strong>{CANCELLATION_FULL_SUFFIX} See{' '}
+						<a href={CANCELLATION_PRIVATE_HREF}>section 3 of our cancellation policy</a>.
 					</p>
 				) : (
 					<p class="review__policy">

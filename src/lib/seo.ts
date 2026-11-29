@@ -61,7 +61,7 @@ export function organizationJsonLd(siteUrl: string) {
 		'@type': 'TravelAgency',
 		'@id': businessId(siteUrl),
 		name: SITE_NAME,
-		url: siteUrl,
+		url: absoluteUrl('/', siteUrl), // the home canonical has the trailing slash
 		logo: absoluteUrl(APPLE_TOUCH_ICON_PATH, siteUrl),
 		image: absoluteUrl(DEFAULT_OG_IMAGE, siteUrl),
 		email: SITE_EMAIL,
@@ -87,7 +87,7 @@ export function websiteJsonLd(siteUrl: string) {
 		'@context': 'https://schema.org',
 		'@type': 'WebSite',
 		name: SITE_NAME,
-		url: siteUrl,
+		url: absoluteUrl('/', siteUrl), // the home canonical has the trailing slash
 		description: SITE_DEFAULT_DESCRIPTION,
 		// The TravelAgency node on the same page, not a second organisation.
 		publisher: { '@id': businessId(siteUrl) },
@@ -137,7 +137,7 @@ export function tourJsonLd(tour: TourDetail, siteUrl: string) {
 			'@type': 'TravelAgency',
 			'@id': businessId(siteUrl),
 			name: SITE_NAME,
-			url: siteUrl,
+			url: absoluteUrl('/', siteUrl), // the home canonical has the trailing slash
 		},
 	};
 }

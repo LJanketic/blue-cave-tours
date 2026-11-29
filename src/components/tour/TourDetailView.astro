@@ -5,9 +5,9 @@
  * aside, with a mobile action bar that leads to it.
  */
 import type { TourDetail } from '../../types/tour';
-import { contactHrefForTour, groupBookHref, isGroupTour, MAX_GUESTS, privateBookHref } from '../../lib/booking';
+import { contactHrefForTour, groupBookHref, isGroupTour, MAX_GUESTS, PRIVATE_PLANNER_SLUG, privateBookHref } from '../../lib/booking';
 import { charterUrl } from '../../config/routes';
-import { CANCELLATION_CARD, CANCELLATION_PRIVATE_HREF, CANCELLATION_PRIVATE_SHORT } from '../../config/cancellation';
+import { CANCELLATION_CARD, CANCELLATION_CUSTOM_DAY_SHORT, CANCELLATION_PRIVATE_HREF, CANCELLATION_PRIVATE_SHORT } from '../../config/cancellation';
 import { seasonLabel } from '../../config/season';
 import { formatEuro, formatFromPrice } from '../../lib/price';
 import { mandatoryFeeLabel } from '../../lib/cards';
@@ -301,12 +301,12 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 					</Button>
 				)
 			}
-			{/* The group tours' 48h rule, as designed (board 03); private-only tours have their own terms (legal/cancellation §3). */}
+			{/* The group tours' 48h rule, as designed (board 03); private-only tours link to legal/cancellation §3 (same 48h, except Create Your Perfect Day: terms in the quote). */}
 			{isGroup && <p class="tour__policy"><i class="ti ti-shield-check" aria-hidden="true"></i> {CANCELLATION_CARD}</p>}
 			{
 				!isGroup && (
 					<p class="tour__policy tour__policy--private">
-						<a href={CANCELLATION_PRIVATE_HREF}>{CANCELLATION_PRIVATE_SHORT}</a>
+						<a href={CANCELLATION_PRIVATE_HREF}>{tour.slug === PRIVATE_PLANNER_SLUG ? CANCELLATION_CUSTOM_DAY_SHORT : CANCELLATION_PRIVATE_SHORT}</a>
 					</p>
 				)
 			}

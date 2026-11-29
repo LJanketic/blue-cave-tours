@@ -94,8 +94,13 @@ function expectedLines(a: Aside, next: string): string[] {
 		next,
 		a.primary.label,
 		...(a.secondary ? [a.secondary.price ? `${a.secondary.label} ${a.secondary.price}` : a.secondary.label] : []),
-		a.policy === 'group' ? 'Free cancellation up to 48h before' : 'Private experiences have their own cancellation terms',
+		policyLine(a),
 	];
+}
+
+/** Create Your Perfect Day: §3 says a custom day follows the terms in its quote; every other tour shows the 48h line. */
+function policyLine(a: Aside): string {
+	return a.primary.href.includes('create-perfect-day') ? 'Cancellation terms are in your quote' : 'Free cancellation up to 48h before';
 }
 
 for (const [slug, aside] of Object.entries(ASIDES)) {
@@ -128,10 +133,10 @@ for (const [slug, aside] of Object.entries(ASIDES)) {
 			await expect(book.locator('.tour__policy')).toHaveText('Free cancellation up to 48h before');
 			await expect(book.locator('.tour__policy--private')).toHaveCount(0);
 		} else {
-			// Private-only tours keep a reference to their own terms (legal/cancellation §3), never the 48h line.
+			// Private-only tours: the same 48h line, linked to legal/cancellation §3 (W1-A, Mare 5 Nov 2026).
 			const terms = book.locator('.tour__policy--private a');
 			await expect(book.locator('.tour__policy')).toHaveCount(1);
-			await expect(terms).toHaveText('Private experiences have their own cancellation terms');
+			await expect(terms).toHaveText(slug === 'create-perfect-day-private' ? 'Cancellation terms are in your quote' : 'Free cancellation up to 48h before');
 			await expect(terms).toHaveAttribute('href', '/legal/cancellation/#private');
 		}
 

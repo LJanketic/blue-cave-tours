@@ -97,7 +97,7 @@ function bookingTermsLines(booking: Booking, siteOrigin: string): { rows: Row[];
 	}
 	const policy =
 		booking.kind === 'private'
-			? `Private experiences follow their own cancellation terms, set out in section 3 of our cancellation policy: ${siteOrigin}${CANCELLATION_PRIVATE_HREF}`
+			? `${CANCELLATION_FULL} Private experiences: section 3 of our cancellation policy, ${siteOrigin}${CANCELLATION_PRIVATE_HREF}`
 			: CANCELLATION_FULL;
 	const paragraphs = [
 		policy,

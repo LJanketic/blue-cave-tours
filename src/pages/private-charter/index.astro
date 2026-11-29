@@ -64,7 +64,7 @@ const durations = CHARTER_DURATIONS.map((hours) => ({ value: String(hours), labe
 const counts = (max: number, min = 0) => Array.from({ length: max - min + 1 }, (_, i) => i + min);
 ---
 
-<SiteLayout title={pageTitle('Plan your private experience')} description="Ask for a private boat from Split: choose a route, date and guests, and we'll reply with a quote." checkout robots="noindex, nofollow">
+<SiteLayout title={pageTitle('Plan your private experience')} description="Ask for a private boat from Split: choose a route, date and guests, and we'll reply with a quote." checkout>
 	<BookingShell exitHref="/tours/" heading="Plan your private experience" headingVisible>
 		<p class="charter__lead">
 			Tell us what you have in mind. We'll confirm availability and reply with a quote and a secure payment link,

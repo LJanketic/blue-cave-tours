@@ -1,3 +1,4 @@
+import { PAYMENTS_MODE, type PaymentsMode } from './payments';
 import type { SeasonAmount } from './season';
 import { TIME_RE, toMinutes, toTime } from '../lib/time';
 
@@ -24,6 +25,13 @@ export type PrivateTour = {
 	 * tour's usual time only.
 	 */
 	latestDeparture?: string;
+	/**
+	 * True only when the operator has confirmed the boat price in writing.
+	 * Unconfirmed tours are still sold in the demo, but once PAYMENTS_MODE is
+	 * live they drop out of the sellable list and fall back to a quote request
+	 * (sellablePrivateLists), so a placeholder can never take real money.
+	 */
+	confirmed: boolean;
 };
 
 /**
@@ -37,33 +45,37 @@ export type PrivateTour = {
 const PRIVATE_BOAT_PRICE = 1200;
 const PRIVATE_LATEST_DEPARTURE = '11:00';
 const boat = { low: PRIVATE_BOAT_PRICE, peak: PRIVATE_BOAT_PRICE };
+// Mare's "od €1,200" is a floor until Vedro's price list (Q14), not a price.
+const confirmed = false;
 
-export const PRIVATE_TOURS: Readonly<Record<string, PrivateTour>> = {
-	'blue-cave-hvar-5-islands': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE },
-	'golden-horn-brac-hvar': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE },
-	'hvar-red-rocks-pakleni': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE },
-	'blue-lagoon-morning': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE },
-	'blue-lagoon-afternoon': { boat },
-	'dubrovnik-one-way': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE },
+const ALL_PRIVATE_TOURS: Readonly<Record<string, PrivateTour>> = {
+	'blue-cave-hvar-5-islands': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE, confirmed },
+	'golden-horn-brac-hvar': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE, confirmed },
+	'hvar-red-rocks-pakleni': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE, confirmed },
+	'blue-lagoon-morning': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE, confirmed },
+	'blue-lagoon-afternoon': { boat, confirmed },
+	'dubrovnik-one-way': { boat, latestDeparture: PRIVATE_LATEST_DEPARTURE, confirmed },
 };
 
-export type PrivateExtra = { id: string; label: string; desc: string; price: number; icon?: string };
+/** `confirmed`: the operator gave this price (see PrivateTour.confirmed). */
+export type PrivateExtra = { id: string; label: string; desc: string; price: number; icon?: string; confirmed: boolean };
 
 /**
  * Extras the guest can add and pay for, per booking (not per guest).
  * ClickUp "Extras for private" (6 Nov 2026): SUP and Seabob with their prices,
  * keep champagne, drop the rest. The champagne price and all three
  * descriptions are from Ivan's design ("05 Private experience"), which the
- * task follows. With an empty list the flow shows no extras and the server
- * refuses any.
+ * task follows, so champagne is unconfirmed (Q3). With an empty list the flow
+ * shows no extras and the server refuses any.
  */
-export const PRIVATE_EXTRAS: readonly PrivateExtra[] = [
-	{ id: 'champagne', label: 'Champagne welcome', desc: 'Chilled on ice, ready when you board', price: 40, icon: 'glass-full' },
-	{ id: 'sup', label: 'SUP', desc: 'Stand-up paddleboard, ready to use at any stop', price: 35, icon: 'swimming' },
-	{ id: 'seabob', label: 'Seabob', desc: 'Underwater sea scooter for extra fun at sea', price: 150, icon: 'ripple' },
+const ALL_PRIVATE_EXTRAS: readonly PrivateExtra[] = [
+	{ id: 'champagne', label: 'Champagne welcome', desc: 'Chilled on ice, ready when you board', price: 40, icon: 'glass-full', confirmed: false },
+	{ id: 'sup', label: 'SUP', desc: 'Stand-up paddleboard, ready to use at any stop', price: 35, icon: 'swimming', confirmed: true },
+	{ id: 'seabob', label: 'Seabob', desc: 'Underwater sea scooter for extra fun at sea', price: 150, icon: 'ripple', confirmed: true },
 ];
 
-export type PrivatePickup = { id: string; label: string; price: number; desc?: string; icon?: string };
+/** `confirmed`: the operator gave this fee (see PrivateTour.confirmed). */
+export type PrivatePickup = { id: string; label: string; price: number; desc?: string; icon?: string; confirmed: boolean };
 
 /** The meeting point, at no charge: chosen unless the guest picks another. */
 export const DEFAULT_PICKUP_ID = 'riva';
@@ -77,20 +89,21 @@ export const OTHER_PICKUP_ID = 'other';
  * ClickUp "Pick up point za private" (6 Nov 2026) lists these ten, in this
  * order; labels, prices and descriptions are from Ivan's design ("05 Private
  * experience", his task comment of 6 Nov). Ivan calls the fees placeholders
- * until the operator confirms them; Luka approved selling them as written.
+ * until the operator confirms them; Luka approved selling them in the demo,
+ * so only the free Riva meeting point is confirmed (Q3).
  * The "Other pickup location" option lives in PrivateBookingFlow.vue.
  */
-export const PRIVATE_PICKUPS: readonly PrivatePickup[] = [
-	{ id: DEFAULT_PICKUP_ID, label: 'Riva Waterfront (Stand 14), Split', price: 0, desc: 'Our main meeting point, in front of Diocletian’s Palace', icon: 'anchor' },
-	{ id: 'zenta', label: 'Zenta Marina, Split', price: 30, desc: 'Marina east of the city centre', icon: 'sailboat' },
-	{ id: 'radisson', label: 'Radisson Blu Hotel, Split', price: 40, desc: 'Hotel waterfront, east Split', icon: 'building' },
-	{ id: 'le-meridien', label: 'Le Méridien Lav Hotel, Podstrana', price: 60, desc: 'Hotel waterfront, just south of Split', icon: 'building' },
-	{ id: 'san-antonio', label: 'Hotel San Antonio, Podstrana', price: 60, desc: 'Hotel waterfront, just south of Split', icon: 'building' },
-	{ id: 'trogir', label: 'Old Town Waterfront, Trogir', price: 80, desc: 'Riva promenade, opposite the old town bridge', icon: 'building-castle' },
-	{ id: 'stomorska', label: 'Stomorska Waterfront, Šolta Island', price: 100, desc: 'Village harbour on Šolta', icon: 'sailboat' },
-	{ id: 'sutivan', label: 'Sutivan Waterfront, Brač Island', price: 100, desc: 'Village waterfront on Brač’s north coast', icon: 'sailboat' },
-	{ id: 'milna', label: 'Milna Marina, Brač Island', price: 120, desc: 'Marina on Brač’s west coast', icon: 'sailboat' },
-	{ id: 'hvar', label: 'Hvar Town Waterfront, Hvar Island', price: 150, desc: 'Main harbour in Hvar Town', icon: 'anchor' },
+const ALL_PRIVATE_PICKUPS: readonly PrivatePickup[] = [
+	{ id: DEFAULT_PICKUP_ID, label: 'Riva Waterfront (Stand 14), Split', price: 0, desc: 'Our main meeting point, in front of Diocletian’s Palace', icon: 'anchor', confirmed: true },
+	{ id: 'zenta', label: 'Zenta Marina, Split', price: 30, desc: 'Marina east of the city centre', icon: 'sailboat', confirmed: false },
+	{ id: 'radisson', label: 'Radisson Blu Hotel, Split', price: 40, desc: 'Hotel waterfront, east Split', icon: 'building', confirmed: false },
+	{ id: 'le-meridien', label: 'Le Méridien Lav Hotel, Podstrana', price: 60, desc: 'Hotel waterfront, just south of Split', icon: 'building', confirmed: false },
+	{ id: 'san-antonio', label: 'Hotel San Antonio, Podstrana', price: 60, desc: 'Hotel waterfront, just south of Split', icon: 'building', confirmed: false },
+	{ id: 'trogir', label: 'Old Town Waterfront, Trogir', price: 80, desc: 'Riva promenade, opposite the old town bridge', icon: 'building-castle', confirmed: false },
+	{ id: 'stomorska', label: 'Stomorska Waterfront, Šolta Island', price: 100, desc: 'Village harbour on Šolta', icon: 'sailboat', confirmed: false },
+	{ id: 'sutivan', label: 'Sutivan Waterfront, Brač Island', price: 100, desc: 'Village waterfront on Brač’s north coast', icon: 'sailboat', confirmed: false },
+	{ id: 'milna', label: 'Milna Marina, Brač Island', price: 120, desc: 'Marina on Brač’s west coast', icon: 'sailboat', confirmed: false },
+	{ id: 'hvar', label: 'Hvar Town Waterfront, Hvar Island', price: 150, desc: 'Main harbour in Hvar Town', icon: 'anchor', confirmed: false },
 ];
 
 /** Longest pick-up location a guest can type for "Other pickup location". */
@@ -109,7 +122,39 @@ export type PrivateLists = {
 	extras: readonly PrivateExtra[];
 	pickups: readonly PrivatePickup[];
 };
-export const PRIVATE_LISTS: PrivateLists = { tours: PRIVATE_TOURS, extras: PRIVATE_EXTRAS, pickups: PRIVATE_PICKUPS };
+
+/** Everything in this file, confirmed or not. For tests and the admin's placeholder list only. */
+export const ALL_PRIVATE_LISTS: PrivateLists = { tours: ALL_PRIVATE_TOURS, extras: ALL_PRIVATE_EXTRAS, pickups: ALL_PRIVATE_PICKUPS };
+
+/**
+ * What the site may sell. In demo mode, everything (no money moves). Live,
+ * only values the operator confirmed: an unconfirmed boat price turns that
+ * tour into a quote request (supportsPrivateBook is false), an unconfirmed
+ * extra isn't offered, and an unconfirmed pick-up leaves "Other pickup
+ * location", which is a request too.
+ */
+export function sellablePrivateLists(all: PrivateLists, mode: PaymentsMode): PrivateLists {
+	if (mode !== 'live') return all;
+	return {
+		tours: Object.fromEntries(Object.entries(all.tours).filter(([, tour]) => tour.confirmed)),
+		extras: all.extras.filter((extra) => extra.confirmed),
+		pickups: all.pickups.filter((pickup) => pickup.confirmed),
+	};
+}
+
+/** Labels of the placeholder values (unconfirmed), for the admin and the go-live checklist. */
+export function unconfirmedPrivateValues(all: PrivateLists = ALL_PRIVATE_LISTS): string[] {
+	return [
+		...Object.entries(all.tours).filter(([, t]) => !t.confirmed).map(([slug]) => `boat price: ${slug}`),
+		...all.extras.filter((x) => !x.confirmed).map((x) => `extra: ${x.label}`),
+		...all.pickups.filter((p) => !p.confirmed).map((p) => `pick-up: ${p.label}`),
+	];
+}
+
+export const PRIVATE_LISTS: PrivateLists = sellablePrivateLists(ALL_PRIVATE_LISTS, PAYMENTS_MODE);
+export const PRIVATE_TOURS = PRIVATE_LISTS.tours;
+export const PRIVATE_EXTRAS = PRIVATE_LISTS.extras;
+export const PRIVATE_PICKUPS = PRIVATE_LISTS.pickups;
 
 export function privateTour(slug: string, lists: PrivateLists = PRIVATE_LISTS): PrivateTour | null {
 	return Object.hasOwn(lists.tours, slug) ? lists.tours[slug] : null;

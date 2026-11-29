@@ -21,7 +21,7 @@ const DEST_ALTS: Record<string, Record<string, string>> = {
 		'03': 'A quiet bay with a stone house at the water, seen through dry grass',
 	},
 	'blue-lagoon': {
-		'01': 'Aerial view of the Blue Lagoon at Budikovac with anchored boats',
+		'01': 'Aerial view of a turquoise lagoon with anchored boats', // C7: which lagoon is open (Q16)
 		'02': 'Turquoise shallows and boats in the Blue Lagoon',
 		'03': 'Two snorkellers just under the surface of clear green water',
 		'04': 'Blue Lagoon swim area from above',

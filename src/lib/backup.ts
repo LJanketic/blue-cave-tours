@@ -18,10 +18,11 @@ import { scopedName } from './bookings/store';
  *
  * Size (W0 review S4): only what can't be rebuilt goes in. Outbox emails keep
  * their metadata (who, what, when, delivery) but not their HTML and text
- * bodies, which were most of each snapshot's bytes. The capacity ledgers and
- * the booking-ref index are left out: both are rebuilt from the bookings
- * (the ledgers by the capacity backfill, which a restore triggers because the
- * backfill marker is left out of `meta` too).
+ * bodies, which were most of each snapshot's bytes. The capacity ledgers are
+ * left out: the capacity backfill rebuilds them from the bookings, which a
+ * restore triggers because the backfill marker is left out of `meta` too. The
+ * booking-ref index is kept: nothing rebuilds it, and contact messages that
+ * quote a ref need it (notifyCapKind).
  *
  * Like store.ts, this module avoids Astro-only imports, so Netlify's function
  * bundler can build it.
@@ -29,10 +30,11 @@ import { scopedName } from './bookings/store';
 
 /**
  * Every store that holds business data that can't be rebuilt. Left out:
- * rate-limits (hashed, same-day only), backups itself, and what is rebuilt
- * from the bookings: 'capacity' (the seat ledgers) and 'booking-refs'.
+ * rate-limits (hashed, same-day only), backups itself, and 'capacity' (the
+ * seat ledgers, rebuilt from the bookings). 'booking-refs' is small and has no
+ * rebuild, so it's kept.
  */
-export const BACKUP_STORES = ['bookings', 'enquiries', 'outbox', 'counters', 'meta'] as const;
+export const BACKUP_STORES = ['bookings', 'booking-refs', 'enquiries', 'outbox', 'counters', 'meta'] as const;
 export const BACKUP_STORE = 'backups';
 export const BACKUPS_KEPT = 7;
 /** Reads in flight at once, so a large store doesn't open thousands of requests together. */

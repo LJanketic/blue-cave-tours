@@ -17,7 +17,7 @@ import { SEASON_END, SEASON_START, seasonLabel } from '../../../config/season';
 import { CANCELLATION_PRIVATE_HREF } from '../../../config/cancellation';
 import { CHARTER_ROUTES, closestDuration } from '../../../config/charter';
 import { charterUrl } from '../../../config/routes';
-import { DEFAULT_PICKUP_ID, PRIVATE_EXTRAS, PRIVATE_PICKUPS, privateDepartureTimes, privateTour } from '../../../config/private';
+import { DEFAULT_PICKUP_ID, PRIVATE_EXTRAS, PRIVATE_LISTS, PRIVATE_PICKUPS, privateDepartureTimes, privateTour } from '../../../config/private';
 import SiteLayout from '../../../layouts/SiteLayout.astro';
 import BookingShell from '../../../components/booking/BookingShell.astro';
 import PrivateBookingFlow from '../../../components/vue/PrivateBookingFlow.vue';
@@ -86,6 +86,7 @@ const counts = (max: number, min = 0) => Array.from({ length: max - min + 1 }, (
 				charterHours={closestDuration(tour.durationHours)}
 				cancellationHref={CANCELLATION_PRIVATE_HREF}
 				turnstileSiteKey={turnstileSiteKey}
+				lists={PRIVATE_LISTS}
 			/>
 		</div>
 

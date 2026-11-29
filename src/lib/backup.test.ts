@@ -86,7 +86,8 @@ describe('nightly backup', () => {
 		await writeBackup(open, new Date('2027-07-01T10:00:00Z'));
 		const snapshot = stores.get('backups')?.get('2027-07-01') as Snapshot;
 		expect(snapshot.stores).not.toHaveProperty('capacity');
-		expect(snapshot.stores).not.toHaveProperty('booking-refs');
+		// Nothing rebuilds the ref index, so it's kept.
+		expect(snapshot.stores['booking-refs']).toEqual({ 'HBC-1': { id: 'HBC-1', bookingId: 'b1' } });
 		// Without the marker, a restored site runs the capacity backfill and rebuilds its ledgers.
 		expect(Object.keys(snapshot.stores.meta)).toEqual(['retention-sweep']);
 		const { html: _html, text: _text, ...metadata } = email;

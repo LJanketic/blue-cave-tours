@@ -145,7 +145,7 @@ test('book the boat at its usual departure, review, pay: the server prices it', 
 	const main = page.locator('main');
 	await expect(main).toContainText('07:20');
 	await expect(main).toContainText('Private boat with skipper');
-	await expect(main).toContainText('Private experiences have their own cancellation terms');
+	await expect(main).toContainText('Free cancellation up to 48 hours before departure');
 	await expect(page.locator('.review__total')).toContainText(`€${shown}`);
 	await page.getByRole('button', { name: /Continue to payment/ }).click();
 

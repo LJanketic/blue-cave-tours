@@ -424,12 +424,12 @@ describe('payments through an outdated deploy (B3)', () => {
 
 	it('stamps every payment this code records', async () => {
 		expect((await paid(group())).paymentGate).toBe(PAYMENT_GATE);
-		expect(GATE_CUTOVER).toBe('2026-11-24T00:00:00Z');
+		expect(GATE_CUTOVER).toBe('2026-11-29T10:29:00Z');
 	});
 
 	it('flags an unstamped card payment made after the cut-over: no seats (not even through the backfill), on the manifest, in Needs attention', async () => {
 		const outdated = await create(group({ adults: 14 }));
-		await bookings().put({ ...outdated, paymentStatus: 'paid', status: 'confirmed', paymentProvider: 'teya', paymentRef: 'DEMO-TEYA-OLD00001', paidAt: '2026-11-25T09:00:00.000Z' });
+		await bookings().put({ ...outdated, paymentStatus: 'paid', status: 'confirmed', paymentProvider: 'teya', paymentRef: 'DEMO-TEYA-OLD00001', paidAt: '2026-11-30T09:00:00.000Z' });
 		// Unstamped but paid before the cut-over: an ordinary old payment, which the backfill takes in.
 		const older = await create(group({ adults: 2, firstName: 'Older', date: '2027-07-16' }));
 		await bookings().put({ ...older, paymentStatus: 'paid', status: 'confirmed', paymentProvider: 'paypal', paymentRef: 'DEMO-PP-OLD00002', paidAt: '2026-11-20T09:00:00.000Z' });

@@ -1,5 +1,5 @@
 ---
-type ItineraryItem = { time?: string; timeLabel?: string; label: string; description?: string; icon: string };
+type ItineraryItem = { time?: string; timeLabel?: string; label: string; description?: string; icon: string; destination?: string };
 type HistoryItem = { year: string; title: string; description: string };
 
 type Props =
@@ -25,7 +25,9 @@ function stopLabel(item: ItineraryItem): string {
 					</span>
 					<div>
 						{(item.timeLabel ?? item.time) && <p class="timeline-ui__time">{item.timeLabel ?? item.time}</p>}
-						<p class="timeline-ui__label">{stopLabel(item)}</p>
+						<p class="timeline-ui__label">
+							{item.destination ? <a href={`/destinations/${item.destination}/`}>{stopLabel(item)}</a> : stopLabel(item)}
+						</p>
 						{item.description && <p class="timeline-ui__desc">{item.description}</p>}
 					</div>
 				</li>
@@ -104,6 +106,14 @@ function stopLabel(item: ItineraryItem): string {
 			font-size: var(--font-size-base);
 			line-height: 24px;
 			font-weight: var(--font-weight-medium);
+		}
+
+		/* A stop with its own destination page (W1-D internal links). */
+		.timeline-ui__label a {
+			color: inherit;
+			text-decoration: underline;
+			text-decoration-thickness: 1px;
+			text-underline-offset: 3px;
 		}
 
 		.timeline-ui--itinerary .timeline-ui__desc {

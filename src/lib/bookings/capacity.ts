@@ -51,13 +51,13 @@ import { businessDate } from './dates';
 export const PAYMENT_GATE = 2;
 
 /**
- * When the gated payment code (PAYMENT_GATE) went live: set it to the day
- * PR W0 is merged and deployed to production. Old deploys stay reachable at
+ * When the gated payment code (PAYMENT_GATE) went live: the moment W0 was
+ * merged to main for production (29 Nov 2026). Old deploys stay reachable at
  * <deploy-id>--hello-blue-cave.netlify.app and still run the ungated demo
  * checkout against production's bookings, so a card or PayPal payment
  * recorded after this moment without the stamp came through one of them.
  */
-export const GATE_CUTOVER = '2026-11-24T00:00:00Z';
+export const GATE_CUTOVER = '2026-11-29T10:29:00Z';
 
 type PaymentFields = Pick<Booking, 'paymentStatus' | 'paymentProvider' | 'paymentRef' | 'paidAt' | 'paymentGate' | 'sample'>;
 
