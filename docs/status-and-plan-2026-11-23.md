@@ -307,3 +307,16 @@ Not done in W1-D: the image-weight pass (card `sizes`/AVIF) and the Lighthouse r
 Note: on 6 Nov Luka answered "the fees are written down, so treat them as confirmed" for the pick-up fees. W1-B still marks them unconfirmed, following C5 and the plan. Flip `confirmed: true` in `src/config/private.ts` if that answer stands.
 
 Gates (27 Nov): check 0 errors/0 warnings; unit 694/694; build 0 warnings; e2e 410 passed, 3 failed on the private review wording, fixed (review page now shows the full 48 h policy + §3 link), affected specs re-run 123/123; a11y pass.
+
+### 29 Nov 2026: W0 + W1 merged to main (ccaf39d, live); W2 started (branch `fix/go-live-w2`, NOT committed)
+
+Code review of W0+W1: 8 findings, all fixed in 9ac62f9 before the merge. `GATE_CUTOVER` = 2026-11-29T10:29:00Z.
+
+| Item | Done | Waits on |
+|---|---|---|
+| W2-A Redirects | The draft's 77 rules are in `public/_redirects`. `/hello-world` 410 dropped (410 isn't documented for `_redirects`, so it 404s). `/*/feed` → `/:post/feed` (a splat only works at the end). `?p=`/`?page_id=` rules forced (`301!`), because `/` is a real file. `src/lib/legacy-redirects.test.ts` checks every target is live, nothing shadows a live page, and the `/hr/*` catch-all is last. `scripts/check-redirects.mjs <base>` checks a deployed site (production today: 10/77, as expected). | Q27 defaults kept (301 → `/`); a run on a deploy preview (exact `p=927` matching is not documented by Netlify) |
+| W2-D Email code | `send.ts`: one retry on a Resend 429 (Retry-After, at most 2 s, same idempotency key); `EMAIL_DAILY_CAP` (default 90) through the global limiter, failing open; `EMAIL_TEST_RECIPIENT` sends every preview email to one address with "[Preview, for <guest>]" in the subject. Documented in `.env.example`. | DNS (P2 in the runbook) |
+| W2-G Runbook | `docs/go-live-cutover-runbook.md` | Q23 |
+| W2-B, C, E, F | Not started | Q13; Ivan; board copy; Cloudflare keys |
+
+Gates: check 0/0, unit 707/707, build clean.

@@ -2,6 +2,7 @@ import { SITE_NAME } from '../../config/site';
 import { newId } from '../bookings/ids';
 import { deployContext, outbox, type OutboxEmail } from '../bookings/store';
 import { PAYMENTS_ARE_DEMO } from '../../config/payments';
+import { checkGlobalLimit } from '../rate-limit';
 
 export type EmailMessage = Pick<OutboxEmail, 'kind' | 'to' | 'replyTo' | 'subject' | 'html' | 'text' | 'relatedId' | 'relatedIds'>;
 
@@ -50,8 +51,39 @@ export const RESEND_TEST_SENDER = 'onboarding@resend.dev';
  * time is what actually switches it off here.
  */
 export function emailSendingOn(): boolean {
-	if (deployContext() === 'deploy-preview') return false;
+	if (deployContext() === 'deploy-preview') return Boolean(process.env.RESEND_API_KEY) && Boolean(previewTestRecipient());
 	return Boolean(process.env.RESEND_API_KEY) && process.env.EMAIL_SENDING?.trim().toLowerCase() === 'on';
+}
+
+/**
+ * Test-recipient mode for deploy previews (W2-D): with EMAIL_TEST_RECIPIENT set
+ * in Netlify for the Deploy Previews context, a preview sends every email (to
+ * guests and to the admin) to that one address only, its subject marked with
+ * who it was for. Anyone can book on a preview, so nothing else is delivered
+ * there. Without it, previews send nothing (W0 review S3).
+ */
+export function previewTestRecipient(): string {
+	const address = process.env.EMAIL_TEST_RECIPIENT?.trim() ?? '';
+	return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address) ? address : '';
+}
+
+/**
+ * Emails per UTC day, all kinds together (EMAIL_DAILY_CAP, default 90). Resend's
+ * free plan stops at 100 a day; past our own cap the email stays in the outbox,
+ * marked failed with the reason, instead of Resend refusing it. Set it to the
+ * plan's daily limit minus a margin if the plan changes.
+ */
+export function emailDailyCap(): number {
+	const cap = Number.parseInt(process.env.EMAIL_DAILY_CAP ?? '', 10);
+	return Number.isInteger(cap) && cap > 0 ? cap : 90;
+}
+
+/** Resend's rate limit (429): one retry after Retry-After, at most 2 s, so a request never waits long. */
+const RETRY_AFTER_MAX_MS = 2000;
+
+function retryDelayMs(res: Response): number {
+	const seconds = Number.parseFloat(res.headers.get('retry-after') ?? '');
+	return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, RETRY_AFTER_MAX_MS) : 1000;
 }
 
 /** The From address: EMAIL_FROM once our domain is verified in Resend, the test sender until then. */
@@ -89,29 +121,43 @@ export async function sendEmail(message: EmailMessage): Promise<OutboxEmail> {
 	};
 
 	const apiKey = process.env.RESEND_API_KEY;
-	if (apiKey && emailSendingOn() && message.to && mayDeliverTo(message.to)) {
+	const testRecipient = deployContext() === 'deploy-preview' ? previewTestRecipient() : '';
+	const deliverTo = testRecipient || message.to;
+	if (apiKey && emailSendingOn() && message.to && (testRecipient || mayDeliverTo(message.to))) {
 		const sender = emailSender();
 		try {
-			const res = await fetch('https://api.resend.com/emails', {
-				method: 'POST',
-				headers: {
-					Authorization: `Bearer ${apiKey}`,
-					'Content-Type': 'application/json',
-					// Same outbox record, same email: Resend drops a repeat within 24 hours.
-					'Idempotency-Key': email.id,
-				},
-				body: JSON.stringify({
-					from: `${sender.name.replace(/[<>"]/g, '')} <${sender.address}>`,
-					to: [message.to],
-					...(message.replyTo ? { reply_to: message.replyTo } : {}),
-					subject: message.subject,
-					html: message.html,
-					text: message.text,
-				}),
-				signal: AbortSignal.timeout(8000),
-			});
-			email.delivery = res.ok ? 'sent' : 'failed';
-			if (!res.ok) email.deliveryError = await resendError(res);
+			// Fails open: a limiter that can't run must not stop a booking confirmation.
+			if (!(await checkGlobalLimit('email', { max: emailDailyCap(), windowMs: 86_400_000 })).ok) {
+				email.delivery = 'failed';
+				email.deliveryError = `Not sent: the daily email cap (${emailDailyCap()}, EMAIL_DAILY_CAP) was reached`;
+			} else {
+				const post = () =>
+					fetch('https://api.resend.com/emails', {
+						method: 'POST',
+						headers: {
+							Authorization: `Bearer ${apiKey}`,
+							'Content-Type': 'application/json',
+							// Same outbox record, same email: Resend drops a repeat within 24 hours, so the retry is safe.
+							'Idempotency-Key': email.id,
+						},
+						body: JSON.stringify({
+							from: `${sender.name.replace(/[<>"]/g, '')} <${sender.address}>`,
+							to: [deliverTo],
+							...(message.replyTo ? { reply_to: message.replyTo } : {}),
+							subject: testRecipient ? `[Preview, for ${message.to}] ${message.subject}` : message.subject,
+							html: message.html,
+							text: message.text,
+						}),
+						signal: AbortSignal.timeout(8000),
+					});
+				let res = await post();
+				if (res.status === 429) {
+					await new Promise((resolve) => setTimeout(resolve, retryDelayMs(res)));
+					res = await post();
+				}
+				email.delivery = res.ok ? 'sent' : 'failed';
+				if (!res.ok) email.deliveryError = await resendError(res);
+			}
 		} catch (error) {
 			email.delivery = 'failed';
 			email.deliveryError = error instanceof Error ? error.message : 'Unknown error';

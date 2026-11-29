@@ -115,7 +115,11 @@ describe('public/_redirects', () => {
 	});
 
 	it('points at trailing-slash targets so there is a single hop', () => {
-		for (const [, to] of rules) expect(to.split('?')[0].endsWith('/'), to).toBe(true);
+		// `from [query] to status`: with a query condition the target is the third field. A file (sitemap) has no slash.
+		for (const rule of rules) {
+			const to = (rule.length === 4 ? rule[2] : rule[1]).split('?')[0];
+			expect(to.endsWith('/') || /\.[a-z]+$/.test(to), to).toBe(true);
+		}
 	});
 });
 
