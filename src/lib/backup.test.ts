@@ -59,6 +59,16 @@ describe('nightly backup', () => {
 		expect(backups.get('notes')).toBe('keep me');
 	});
 
+	it(`deletes copies older than ${BACKUPS_KEPT} days after nights without a backup (Privacy §5)`, async () => {
+		const { stores, open } = fakeBlobs();
+		// Backups stopped on 10 June and resume on 21 June: none of the old ones are within the last 7 days.
+		const backups = new Map<string, unknown>();
+		for (let day = 5; day <= 10; day++) backups.set(`2027-06-${String(day).padStart(2, '0')}`, {});
+		stores.set('backups', backups);
+		await writeBackup(open, new Date('2027-06-21T10:00:00Z'));
+		expect([...backups.keys()].sort()).toEqual(['2027-06-21']);
+	});
+
 	it('leaves out what is rebuilt from the bookings, and outbox bodies, keeping the email metadata', async () => {
 		const { stores, open } = fakeBlobs();
 		stores.set('capacity', new Map([['tour|2027-07-02', { id: 'tour|2027-07-02', claims: {} }]]));

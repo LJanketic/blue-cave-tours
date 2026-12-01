@@ -109,12 +109,15 @@ export async function writeBackup(
 	await backups.setJSON(key, { version: 1, createdAt: now.toISOString(), stores } satisfies Snapshot);
 	// Keys are dates, so they sort by age. Anything else in the store is left alone.
 	const { blobs } = await backups.list();
-	const old = blobs
+	// Beyond the newest BACKUPS_KEPT, or older than BACKUPS_KEPT days: after nights without a backup, the stale
+	// copies go on the next run instead of lingering until seven newer ones exist (W2-E review, Privacy §5).
+	const oldestKept = businessDate(now, -(BACKUPS_KEPT - 1));
+	const dated = blobs
 		.map((blob) => blob.key)
 		.filter((k) => BACKUP_KEY_RE.test(k))
 		.sort()
-		.reverse()
-		.slice(BACKUPS_KEPT);
+		.reverse();
+	const old = dated.filter((k, i) => i >= BACKUPS_KEPT || k < oldestKept);
 	await Promise.all(old.map((k) => backups.delete(k)));
 	return { key, records, deleted: old };
 }

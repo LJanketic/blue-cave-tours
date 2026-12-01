@@ -46,6 +46,8 @@ describe('tour catalog', () => {
 			'hvar-red-rocks-pakleni': null,
 			'dubrovnik-one-way': null,
 			'create-perfect-day-private': null,
+			// ClickUp "Sunset tura" (Mare, 25 Nov 2026): €35 per person, every season.
+			'split-sunset-cruise': { low: [35, 35], peak: [35, 35] },
 		};
 		expect([...tourSlugs].sort()).toEqual(Object.keys(sheet).sort());
 		for (const tour of tours) {

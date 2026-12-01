@@ -269,27 +269,27 @@ test('C3 the no-JS fallback forms match the islands: labels, placeholders, no as
 	await context.close();
 });
 
-test('C5 Blue Lagoon afternoon private step: pays now at its own 14:30 (after the 11:00 latest, so no later times)', async ({ page }) => {
+test('C5 Blue Lagoon afternoon private step: pays now, from its own 14:30 up to 15:00 (Mare, 25 Nov 2026)', async ({ page }) => {
 	await page.goto('/book/blue-lagoon-afternoon/private/');
 	await hydrated(page);
 	await expect(page.getByRole('button', { name: /Review booking/ })).toBeVisible();
 	await expect(page.getByRole('button', { name: /Send request/ })).toHaveCount(0);
 	await page.locator('.cal__day:not([aria-disabled])').last().click();
-	await expect(page.locator('.flow__departure')).toContainText('Departure 14:30');
-	await expect(page.locator('#private-time')).toHaveCount(0);
+	await expect(page.locator('#private-time option')).toHaveText(['14:30 (usual departure)', '14:45', '15:00']);
+	await expect(page.locator('#private-time')).toHaveValue('14:30');
 	const summary = page.locator('.summary-card-ui');
 	await expect(summary.locator('.summary-card-ui__row').filter({ hasText: 'Departure' })).toContainText('14:30');
 	await expect(summary.locator('.summary-card-ui__total')).toContainText('€1,200');
 	await expect(summary.locator('.summary-card-ui__total')).toContainText('incl. VAT');
 });
 
-test('C5 Red Rocks private step: a list of departures from 09:00 to 11:00, not a free time field', async ({ page }) => {
+test('C5 Red Rocks private step: a list of departures from 07:30 to 11:00, not a free time field', async ({ page }) => {
 	await page.goto('/book/hvar-red-rocks-pakleni/private/');
 	await hydrated(page);
 	await page.locator('.cal__day:not([aria-disabled])').last().click();
 	const time = page.locator('#private-time');
 	await expect(time).not.toHaveAttribute('type', 'time');
-	await expect(time.locator('option')).toHaveText(['09:00 (usual departure)', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00']);
+	await expect(time.locator('option')).toHaveText(['07:30', '07:45', '08:00', '08:15', '08:30', '08:45', '09:00 (usual departure)', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00']);
 	await expect(page.locator('#private-time-error')).toHaveCount(0);
 });
 

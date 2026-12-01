@@ -9,7 +9,20 @@ export type ItineraryKind = 'morning' | 'afternoon' | 'full' | 'flexible';
  * private boat leaves (Blue Cave, ClickUp "Booking confirmation screen", 8 Nov
  * 2026; src/lib/arrival.ts).
  */
-export type Departure = { time: string; checkIn?: string; label?: string; arriveOnTime?: true };
+export type Departure = {
+	time: string;
+	checkIn?: string;
+	label?: string;
+	arriveOnTime?: true;
+	/**
+	 * The dates this departure runs on, as inclusive MM-DD ranges ("05-01" to
+	 * "05-15"); unset means every day of the tour's season. A tour whose time
+	 * moves through the year (the sunset cruise) lists one departure per time,
+	 * and the booking flow and the server offer the one for the chosen date
+	 * (departuresOn in src/lib/booking.ts).
+	 */
+	dates?: [string, string][];
+};
 
 /** One itinerary stop. `time` only where the operator gives one (C-19). */
 export type ItineraryStep = {
@@ -78,6 +91,12 @@ export type TourDetail = {
 	 */
 	prices: SeasonalPrices | null;
 	priceUnit: 'person' | 'boat';
+	/**
+	 * This tour's own sailing season (inclusive MM-DD), inside the site's
+	 * (src/config/season.ts); unset means the whole site season. Days outside
+	 * it are closed in the calendar and refused on the server.
+	 */
+	season?: { start: string; end: string };
 	/** Fees on top of the price; shown next to it (consumer law, C-23). */
 	additionalFees: AdditionalFee[];
 	groupSale?: string;

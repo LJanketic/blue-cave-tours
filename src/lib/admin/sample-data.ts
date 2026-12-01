@@ -1,4 +1,4 @@
-import { MAX_GUESTS, supportsInstantBook } from '../booking';
+import { departuresOn, MAX_GUESTS, supportsInstantBook } from '../booking';
 import { businessDate } from '../bookings/dates';
 import { newBookingRef, newId } from '../bookings/ids';
 import { bookingRefs, bookings, clearLedgers, deployContext, enquiries, outbox, resetCounter, type Booking, type Enquiry } from '../bookings/store';
@@ -239,9 +239,10 @@ export async function loadSampleData(now: Date = new Date()): Promise<{ bookings
 		const leadDays = Math.min(offset + 1 + (guestIndex % 5) * 3, 21);
 		const createdAt = new Date(Math.min(now.getTime(), now.getTime() + (offset - leadDays) * 86_400_000) - guestIndex * 3_600_000 - row * 60_000).toISOString();
 		const paid = paymentStatus !== 'unpaid';
-		const slot = tour.departures[0]?.time ?? '';
 		const infants = INFANTS.get(`${offset}|${guestIndex}`) ?? 0;
 		const date = businessDate(now, offset);
+		// The departure that runs that day (a sunset cruise's time moves with the date).
+		const slot = departuresOn(tour.departures, date)[0]?.time ?? tour.departures[0]?.time ?? '';
 		// Priced by the tour date's season, as a real booking is.
 		const total = computeBookingTotal(tour, date, adults, children) ?? 0;
 		const booking: Booking = {

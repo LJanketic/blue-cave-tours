@@ -8,13 +8,14 @@ export const prerender = true;
  */
 import { Image } from 'astro:assets';
 import { pageTitle } from '../../../config/site';
-import { SEASON_END, SEASON_START, seasonLabel } from '../../../config/season';
+import { datesLabel, SEASON_END, SEASON_START, seasonLabel, seasonRangeLabel } from '../../../config/season';
+import { maxGuestsFor } from '../../../config/booking';
 import SiteLayout from '../../../layouts/SiteLayout.astro';
 import BookingShell from '../../../components/booking/BookingShell.astro';
 import GroupBookingFlow from '../../../components/vue/GroupBookingFlow.vue';
 import { getAllTours, getTourCardPhoto } from '../../../lib/tours';
 import { DEFAULT_AGE_BANDS } from '../../../data/tour-catalog';
-import { MAX_GUESTS, meetingPointShort, supportsInstantBook } from '../../../lib/booking';
+import { meetingPointShort, supportsInstantBook } from '../../../lib/booking';
 import { businessDate } from '../../../lib/bookings/dates';
 import { feeLabel } from '../../../lib/cards';
 import type { TourDetail } from '../../../types/tour';
@@ -34,6 +35,8 @@ const renderedOn = businessDate();
 const photo = getTourCardPhoto(tour);
 const ageBands = tour.ageBands ?? DEFAULT_AGE_BANDS;
 const fee = feeLabel(tour);
+const maxGuests = maxGuestsFor(tour.slug);
+const tourSeasonLabel = tour.season ? seasonRangeLabel(tour.season.start, tour.season.end) : '';
 const counts = (max: number, min = 0) => Array.from({ length: max - min + 1 }, (_, i) => i + min);
 
 // Same route at another time of day (Blue Lagoon morning / afternoon, board 04b): one step, the guest picks the time.
@@ -78,16 +81,17 @@ const otherTimes = timeChoices.filter((c) => c.tourSlug !== tour.slug);
 				feeLabel={fee}
 				ageBands={ageBands}
 				renderedOn={renderedOn}
-				seasonStart={SEASON_START}
-				seasonEnd={SEASON_END}
+				seasonStart={tour.season?.start ?? SEASON_START}
+				seasonEnd={tour.season?.end ?? SEASON_END}
 				timeChoices={timeChoices}
+				maxGuests={maxGuests}
 			/>
 		</div>
 
 		<!-- Without JavaScript: native controls, the same endpoint, a plain form post. -->
 		<form class="no-js" method="post" action="/api/bookings/draft">
 			<input type="hidden" name="tourId" value={tour.slug} />
-			<p class="no-js__note">Tours run {seasonLabel()}.</p>
+			<p class="no-js__note">{tour.season ? `This tour runs ${tourSeasonLabel}.` : `Tours run ${seasonLabel()}.`}</p>
 			{otherTimes.map((c) => <p class="no-js__note">This form books {tour.departures[0]?.time}. For {c.label}, <a href={`/book/${c.tourSlug}/group/`}>book that trip</a>.</p>)}
 			<label>Date<input type="date" name="date" required min={renderedOn} /></label>
 			{
@@ -96,7 +100,7 @@ const otherTimes = timeChoices.filter((c) => c.tourSlug !== tour.slug);
 						Departure time
 						<select name="slot">
 							{tour.departures.map((d) => (
-								<option value={d.time}>{d.time}</option>
+								<option value={d.time}>{d.dates ? `${d.time} (${datesLabel(d.dates)})` : d.time}</option>
 							))}
 						</select>
 					</label>
@@ -104,10 +108,10 @@ const otherTimes = timeChoices.filter((c) => c.tourSlug !== tour.slug);
 					<input type="hidden" name="slot" value={tour.departures[0]?.time ?? ''} />
 				)
 			}
-			<label>Adults ({ageBands.adult})<select name="adults">{counts(MAX_GUESTS, 1).map((n) => <option selected={n === 2}>{n}</option>)}</select></label>
-			<label>Children ({ageBands.child})<select name="children">{counts(MAX_GUESTS - 1).map((n) => <option>{n}</option>)}</select></label>
-			<label>Infants (under {ageBands.infantMaxAge + 1}, free)<select name="infants">{counts(MAX_GUESTS - 1).map((n) => <option>{n}</option>)}</select></label>
-			<p class="no-js__note">Up to {MAX_GUESTS} persons in total, infants included.</p>
+			<label>Adults ({ageBands.adult})<select name="adults">{counts(maxGuests, 1).map((n) => <option selected={n === 2}>{n}</option>)}</select></label>
+			<label>Children ({ageBands.child})<select name="children">{counts(maxGuests - 1).map((n) => <option>{n}</option>)}</select></label>
+			<label>Infants (under {ageBands.infantMaxAge + 1}, free)<select name="infants">{counts(maxGuests - 1).map((n) => <option>{n}</option>)}</select></label>
+			<p class="no-js__note">Up to {maxGuests} persons in total, infants included.</p>
 			<label>First name<input name="firstName" required autocomplete="given-name" placeholder="Ivan" /></label>
 			<label>Last name<input name="lastName" required autocomplete="family-name" placeholder="Kovač" /></label>
 			<label>Email<input name="email" type="email" required autocomplete="email" placeholder="ivan@example.com" /></label>

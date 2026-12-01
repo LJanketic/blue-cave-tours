@@ -1,19 +1,23 @@
-import type { AgeBands, TourDetail } from '../types/tour';
-import { seasonMonths } from '../config/season';
-import { galleryFromDestinations } from './destination-photos';
+import type { AgeBands, Departure, TourDetail } from '../types/tour';
+import { datesLabel, seasonMonths, seasonRangeLabel } from '../config/season';
+import { firstPhotoForDestination, galleryForDestination, galleryFromDestinations } from './destination-photos';
 import { PHOTO } from './tour-photos';
-import { CHILD_MAX_AGE, INFANT_MAX_AGE, PRICE_BLUE_CAVE, PRICE_BLUE_LAGOON, PRICE_GOLDEN_HORN } from './prices';
+import { CHILD_MAX_AGE, INFANT_MAX_AGE, PRICE_BLUE_CAVE, PRICE_BLUE_LAGOON, PRICE_GOLDEN_HORN, PRICE_SUNSET } from './prices';
 import { MAX_GUESTS } from '../lib/booking';
-import { PRIVATE_TOURS } from '../config/private';
+import { maxGuestsFor } from '../config/booking';
+import { privateWindow } from '../config/private';
 
 /**
- * A private-only tour's start, from src/config/private.ts: "09:00, or later
- * up to 11:00" while a latest departure is set (Mare, 8 Nov 2026), so the
- * copy follows the placeholder when Vedro confirms the times.
+ * A private-only tour's start, from src/config/private.ts: "09:00 (or any time
+ * from 07:30 to 11:00)" while a window is set (Mare, 25 Nov 2026), so the
+ * copy follows the config when Vedro confirms other times.
  */
 function privateStart(slug: string, time: string): string {
-	const latest = PRIVATE_TOURS[slug]?.latestDeparture;
-	return latest && latest !== time ? `${time}, or later up to ${latest}` : time;
+	const { earliest: first, latest } = privateWindow(slug);
+	const earliest = first ?? time;
+	if (!latest || (latest === time && earliest === time)) return time;
+	if (time < earliest) return `any time from ${earliest} to ${latest}`;
+	return earliest === time ? `${time}, or later up to ${latest}` : `${time} (or any time from ${earliest} to ${latest})`;
 }
 
 /** Tour catalog — Hello Blue Cave. Content sourced from the verified FigJam tour board. */
@@ -110,6 +114,29 @@ const FAQ_NO_FEES = {
 
 /** The Blue Cave operator's ticket price list (tour sheet, "Additional fees link"). */
 const CAVE_TICKET_PRICES_URL = 'https://bluecave-bisevo.com/wp-content/uploads/2025/04/Cjenik-usluga-Modra-spilja-2025.pdf';
+
+/*
+ * Split Sunset Cruise: ClickUp "Sunset tura" (Mare, 25 Nov 2026): "polazak sa
+ * rive, razgledavanje obale od ACI do Kašjuna, (institut) pola sata stanke za
+ * kupanje, ukupno trajanje 1h30min, samo private 500 eur, pick up point uvik
+ * isti - riva, group tour 35 eur do 12 osoba", and her table of departure times
+ * by date (1 May to 15 September). Photos of the cruise itself are planned for
+ * spring, so the card and gallery use the company's own boat photos until then.
+ */
+const SUNSET_SLUG = 'split-sunset-cruise';
+const SUNSET_SEASON = { start: '05-01', end: '09-15' };
+const SUNSET_DEPARTURES: Departure[] = [
+	{ time: '18:00', dates: [['05-01', '05-15'], ['09-01', '09-15']] },
+	{ time: '18:15', dates: [['08-21', '08-31']] },
+	{ time: '18:30', dates: [['08-11', '08-20']] },
+	{ time: '18:45', dates: [['08-01', '08-10']] },
+	{ time: '19:00', dates: [['05-16', '07-31']] },
+];
+const SUNSET_TIMES = [...SUNSET_DEPARTURES]
+	.sort((a, b) => (a.dates?.[0]?.[0] ?? '').localeCompare(b.dates?.[0]?.[0] ?? ''))
+	.map((d) => `${d.time} (${datesLabel(d.dates ?? [])})`)
+	.join('; ');
+const SUNSET_BRING = ['Swimwear', 'towel', 'sunscreen', 'light jacket for cooler sea breezes'];
 
 const BLUE_LAGOON_INTRO =
 	'This half-day speedboat tour runs as a morning or an afternoon trip. It takes you to Duga Bay on Čiovo Island, then on to swim in the turquoise waters of the Blue Lagoon near Drvenik, before strolling through the historic streets of Trogir Old Town or the village of Maslinica on Šolta. Along the way there’s time to cool off with a swim, try some snorkelling, or simply unwind on the beach — and you’re back in Split by 14:00 on the morning trip, or by 19:00 on the afternoon one.';
@@ -309,7 +336,7 @@ export const tours: TourDetail[] = [
 		availability: `Every day, ${seasonMonths()}`,
 		scheduleLabel: 'Full day: 09:00 – 18:00',
 		departure: privateStart('hvar-red-rocks-pakleni', '09:00'),
-		departures: [{ time: '09:00' }] /* Mare, 8 Nov 2026: paid online; the guest may shift it up to 11:00 (src/config/private.ts) */,
+		departures: [{ time: '09:00' }] /* paid online; the guest picks a time in the window in src/config/private.ts */,
 		duration: 'Approx. 9 hours',
 		durationShort: '9 h',
 		durationHours: 9,
@@ -465,7 +492,7 @@ export const tours: TourDetail[] = [
 		availability: `Every day, ${seasonMonths()}`,
 		scheduleLabel: 'One-way: 08:00 – 17:00',
 		departure: privateStart('dubrovnik-one-way', '08:00'),
-		departures: [{ time: '08:00' }] /* Mare, 8 Nov 2026: paid online; the guest may shift it up to 11:00 (src/config/private.ts) */,
+		departures: [{ time: '08:00' }] /* paid online; the guest picks a time in the window in src/config/private.ts */,
 		duration: 'Approx. 9 hours',
 		durationShort: '9 h',
 		durationHours: 9,
@@ -517,6 +544,57 @@ export const tours: TourDetail[] = [
 			},
 			{ question: 'Do I have to join the swim stop?', answer: 'No, the swim stop is optional — you can stay on board and relax.' },
 			faqBring(SHEET_BRING),
+			FAQ_ACCESSIBLE,
+			FAQ_WEATHER,
+		],
+	},
+	{
+		slug: SUNSET_SLUG,
+		title: 'Split Sunset Cruise',
+		seoHeadings: { about: 'About the Split sunset cruise', itinerary: 'Cruise itinerary — along the Split coast from ACI Marina to Kašjuni', faq: 'Questions about the sunset cruise' },
+		tagline: '1.5 hours · Split coast at sunset',
+		shortDescription: `An evening boat cruise from Split’s Riva along the coast from ACI Marina to Kašjuni, with a 30-minute swim stop, timed to the sunset. Up to ${maxGuestsFor(SUNSET_SLUG)} guests, or the whole boat privately.`,
+		availability: `Every day, ${seasonRangeLabel(SUNSET_SEASON.start, SUNSET_SEASON.end)}`,
+		scheduleLabel: 'Evening: about 1.5 hours, timed to the sunset',
+		departure: 'Between 18:00 and 19:00, depending on the date',
+		departures: SUNSET_DEPARTURES,
+		duration: 'Approx. 1.5 hours',
+		durationShort: '1.5 h',
+		durationHours: 1.5,
+		returnTime: 'About 1.5 hours after departure',
+		season: SUNSET_SEASON,
+		itineraryKind: 'afternoon',
+		itineraryLabel: 'Evening itinerary',
+		itinerary: [
+			{ timeLabel: 'By the date', label: 'Departure — Split Riva, stand number 14', description: `The time follows the sunset: ${SUNSET_TIMES}.`, icon: 'map-pin' },
+			{ label: 'Along the coast from ACI Marina to Kašjuni', description: 'Sightseeing along the coast.', icon: 'sailboat' },
+			{ timeLabel: '~30 min', label: 'Swim stop at Institut', description: 'Half an hour to swim before heading back.', icon: 'swimming' },
+			{ timeLabel: '≈ 1.5 h after departure', label: 'Back at Split Riva', icon: 'sunset' },
+		],
+		overviewHighlights: `This 1.5-hour evening boat cruise leaves Split’s Riva and follows the coast from ACI Marina to Kašjuni, with a half-hour stop for a swim, timed to the sunset. Join a small group of up to ${maxGuestsFor(SUNSET_SLUG)} guests, or book the whole boat privately.`,
+		meetingPoint: MEETING_POINT,
+		weather: WEATHER_COPY,
+		importantInfo: SHEET_SAFETY,
+		whatToBring: SUNSET_BRING,
+		included: ['Crew', 'Fuel', 'Safety equipment'],
+		notIncluded: [],
+		prices: PRICE_SUNSET,
+		priceUnit: 'person',
+		additionalFees: [],
+		disclaimers: [DISCLAIMERS[0]],
+		// The hero is the first photo, the gallery the rest: the hero is shown again as the gallery's first slide.
+		gallery: galleryForDestination('boat').slice(1),
+		image: firstPhotoForDestination('boat') ?? PHOTO.boatSpeed,
+		types: ['group', 'private'],
+		tags: ['sunset', 'swim'],
+		badge: 'new',
+		languages: SHEET_LANGUAGES,
+		accessibility: SHEET_ACCESSIBILITY,
+		faqs: [
+			{ question: 'When does the sunset cruise leave?', answer: `The time follows the sunset: ${SUNSET_TIMES}. You see the time for your date when you book.` },
+			{ question: 'Can we have the boat to ourselves?', answer: 'Yes. Book it as a private experience: the whole boat for your group, leaving from the Riva.' },
+			FAQ_CHILDREN,
+			faqBring(SUNSET_BRING),
 			FAQ_ACCESSIBLE,
 			FAQ_WEATHER,
 		],

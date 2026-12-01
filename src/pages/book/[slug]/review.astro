@@ -32,6 +32,7 @@ import {
 import { computeBookingTotal, formatEuro, lineItemsFor, lineItemsTotal, privateLineItems } from '../../../lib/price';
 import { BOOKING_ERRORS, isBookingError } from '../../../lib/bookings/service';
 import { BOOKING_COOKIE, openDraft } from '../../../lib/bookings/session';
+import { TIME_RE, toMinutes, toTime } from '../../../lib/time';
 
 const slug = Astro.params.slug;
 const tour = slug ? getTourBySlug(slug) : undefined;
@@ -69,7 +70,9 @@ const total = isPrivate ? lineItemsTotal(privateItems) : computeBookingTotal(tou
 const items = isPrivate ? privateItems : (lineItemsFor(tour, draft.date, draft.adults, draft.children, draft.infants) ?? []);
 const fee = feeLabel(tour);
 // Board 06a: the departure with its return ("07:20 (back 18:00)"); a private boat can leave later, so just its time.
-const back = tour.returnTime.replace(/^Approx\.\s*/, '').replace(/^\d{2}:\d{2}[–-]/, '');
+// A tour whose time moves with the date (the sunset cruise) has no fixed return: departure plus its length.
+const fixedBack = tour.returnTime.replace(/^Approx\.\s*/, '').replace(/^\d{2}:\d{2}[–-]/, '');
+const back = /^\d{2}:\d{2}/.test(fixedBack) || !TIME_RE.test(draft.slot ?? '') ? fixedBack : toTime(toMinutes(draft.slot as string) + Math.round(tour.durationHours * 60));
 const departure = isPrivate ? draft.slot : `${draft.slot} (back ${back})`;
 // Board 06a: "Includes all taxes and fees · Blue Cave ticket paid on site".
 const includes = ['Includes all taxes and fees', ...(fee ? [fee.replace(/^\+\s*/, '')] : [])].join(' · ');

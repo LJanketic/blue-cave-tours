@@ -95,6 +95,12 @@ export type Booking = {
 	 * for confirmation" in the admin until staff confirm or cancel it.
 	 */
 	paymentNotOpenNotifiedAt?: string;
+	/** When the day-before reminder went out (src/lib/bookings/reminders.ts): set once, so it's sent once. */
+	reminderSentAt?: string;
+	/** A reminder run is sending it right now (a claim that expires, so a run that died is taken over). */
+	reminderClaimedAt?: string;
+	/** Failed reminder sends; at REMINDER_MAX_ATTEMPTS (or a permanent refusal) no more are tried. */
+	reminderAttempts?: number;
 	/**
 	 * Set when the payment went through although its departure (or the day's
 	 * private boats) had just been sold out by another payment (capacity.ts).
@@ -171,7 +177,7 @@ export type CharterRequestDetails = {
 export type OutboxEmail = {
 	id: string;
 	createdAt: string;
-	kind: 'booking_confirmation' | 'admin_booking' | 'admin_enquiry' | 'charter_quote';
+	kind: 'booking_confirmation' | 'booking_reminder' | 'admin_booking' | 'admin_enquiry' | 'charter_quote';
 	to: string;
 	replyTo: string | null;
 	subject: string;

@@ -16,7 +16,7 @@
  * Without JavaScript the page shows a plain form instead (private.astro).
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { MAX_GUESTS, departureLabel as formatDeparture, guestSummaryFromCounts, parseIsoDate } from '../../lib/booking';
+import { MAX_GUESTS, departureLabel as formatDeparture, departuresOn, guestSummaryFromCounts, parseIsoDate } from '../../lib/booking';
 import { bookingClosed, businessDate, dayClosed } from '../../lib/bookings/dates';
 import { formatEuro, lineItemsTotal, privateLineItems, seasonPriceLabel } from '../../lib/price';
 import { isInSeason, seasonFor, withinHorizon } from '../../config/season';
@@ -25,7 +25,7 @@ import { CANCELLATION_CARD } from '../../config/cancellation';
 import { DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, privatePickup, type PrivateLists } from '../../config/private';
 import { EMAIL_RE, HONEYPOT_FIELD, PHONE_RE } from '../../lib/contact-validation';
 import { setStepBarRequest } from '../../client/step-bar';
-import type { AgeBands } from '../../types/tour';
+import type { AgeBands, Departure } from '../../types/tour';
 import BookingCalendar from './booking/BookingCalendar.vue';
 import GuestSteppers from './booking/GuestSteppers.vue';
 import FormField from '../ui/FormField.vue';
@@ -61,14 +61,31 @@ const props = defineProps<{
 	 * would fall back to the demo lists, unconfirmed extras included.
 	 */
 	lists: PrivateLists;
+	/** The tour's own departure: the default choice and the one marked "usual". Defaults to the first time. */
+	usualTime?: string;
+	/**
+	 * A tour whose time moves with the date (the sunset cruise, Departure.dates):
+	 * the date's departure is the one time offered, and `times` is unused.
+	 */
+	datedDepartures?: Departure[];
+	/** Offer "Other pickup location" (a request); off when the tour leaves from one point only. */
+	otherPickup?: boolean;
+	/** Guests on the boat (maxGuestsFor); defaults to MAX_GUESTS. */
+	maxGuests?: number;
 }>();
+
+const maxGuests = computed(() => props.maxGuests ?? MAX_GUESTS);
+const dated = Boolean(props.datedDepartures?.length);
 
 const NOTES_MAX = 500;
 
 const date = ref<string | null>(null);
 /** No fixed departure: a free start time, as on the charter form. */
-const freeTime = computed(() => props.times.length === 0);
-const slot = ref(props.times[0] ?? CHARTER_DEFAULT_TIME);
+/** The times the boat can leave at: the date's own for a dated tour (none until a date is picked), else the props. */
+const times = computed(() => (dated ? (date.value ? departuresOn(props.datedDepartures ?? [], date.value).map((d) => d.time) : []) : props.times));
+const freeTime = computed(() => !dated && props.times.length === 0);
+const usual = computed(() => (props.usualTime && times.value.includes(props.usualTime) ? props.usualTime : times.value[0]));
+const slot = ref(dated ? '' : ((props.usualTime && props.times.includes(props.usualTime) ? props.usualTime : props.times[0]) ?? CHARTER_DEFAULT_TIME));
 const adults = ref(2);
 const children = ref(0);
 const infants = ref(0);
@@ -98,7 +115,10 @@ let clock: ReturnType<typeof setInterval> | undefined;
 const isClosed = (time: string) => !freeTime.value && now.value !== null && date.value !== null && bookingClosed(date.value, time, now.value);
 const today = computed(() => (now.value ? businessDate(now.value) : props.renderedOn));
 /** A request needs a day's notice (validateCharterRequest), so the calendar closes today for it, as the charter form does. */
-const calendarTimes = computed(() => (isRequest.value ? ['00:00'] : props.times));
+/** The times that run on a day: a dated tour's departure that day (the sunset cruise), else the fixed list. */
+const timesOn = (day: string) => (isRequest.value ? ['00:00'] : dated ? departuresOn(props.datedDepartures ?? [], day).map((d) => d.time) : props.times);
+/** For the calendar's "is today still open": today's own departure, never another day's (W2-E review). */
+const calendarTimes = computed(() => timesOn(today.value));
 const dateNotice = ref('');
 
 const dateLabel = computed(() => {
@@ -106,12 +126,25 @@ const dateLabel = computed(() => {
 	return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Not chosen yet';
 });
 
-const timeOptions = computed(() => props.times.filter((time) => !isClosed(time)).map((time) => ({ value: time, label: time === props.times[0] ? `${time} (usual departure)` : time })));
-const latest = computed(() => props.times[props.times.length - 1] ?? '');
+const timeOptions = computed(() => times.value.filter((time) => !isClosed(time)).map((time) => ({ value: time, label: time === usual.value ? `${time} (usual departure)` : time })));
+const latest = computed(() => times.value[times.value.length - 1] ?? '');
+/** "Leave later if you like, up to 10:00" or, with an earlier start allowed, "Leave any time from 07:30 to 11:00". */
+const timeHint = computed(() =>
+	times.value[0] && times.value[0] < usual.value
+		? `Leave any time from ${times.value[0]} to ${latest.value}, in 15-minute steps.`
+		: `Leave later if you like, up to ${latest.value}, in 15-minute steps.`,
+);
 /** No latest departure set (src/config/private.ts): the boat leaves at the tour's usual time, shown, not chosen. */
-const fixedTime = computed(() => props.times.length === 1);
+const fixedTime = computed(() => times.value.length === 1 || (dated && !date.value));
 const freeTimeHint = `Between ${CHARTER_EARLIEST_TIME} and ${CHARTER_LATEST_TIME}`;
-const departureText = computed(() => (slot.value ? formatDeparture([{ time: props.times[0], checkIn: props.checkIn }], slot.value) : 'Not chosen yet'));
+const departureText = computed(() => {
+	if (dated && !slot.value) return 'set by your date, timed to the sunset';
+	return slot.value ? formatDeparture([{ time: usual.value, checkIn: props.checkIn }], slot.value) : 'Not chosen yet';
+});
+// A dated tour (the sunset cruise): the chosen date sets the time.
+watch(date, () => {
+	if (dated) slot.value = times.value[0] ?? '';
+});
 
 /*
  * The price follows the tour date's season; before a date is chosen it's
@@ -127,7 +160,7 @@ const boatPrice = computed(() => items.value[0]?.amount ?? null);
 /** Board 05: one dropdown, each point with its fee ("Zenta Marina, Split · +€30"). */
 const pickupOptions = [
 	...props.lists.pickups.map((p) => ({ value: p.id, label: `${p.label} · ${p.price ? `+${formatEuro(p.price)}` : 'Included'}` })),
-	{ value: OTHER_PICKUP_ID, label: 'Other pickup location · On request' },
+	...(props.otherPickup === false ? [] : [{ value: OTHER_PICKUP_ID, label: 'Other pickup location · On request' }]),
 ];
 /** What the chosen point means for the price, under the dropdown. */
 const pickupNote = computed(() => {
@@ -169,13 +202,13 @@ const summaryRows = computed(() => {
  */
 watch([date, now], ([day]) => {
 	if (!day || !now.value) return;
-	if (dayClosed(day, calendarTimes.value, now.value)) {
+	if (dayClosed(day, timesOn(day), now.value)) {
 		date.value = null;
 		dateNotice.value = 'Booking for that day has closed. Please choose another date.';
 		return;
 	}
 	if (isClosed(slot.value)) {
-		const next = props.times.find((t) => !isClosed(t)) ?? '';
+		const next = times.value.find((t) => !isClosed(t)) ?? '';
 		dateNotice.value = slot.value && next ? `Booking for ${slot.value} has closed, so we picked ${next}. You can choose a later time.` : '';
 		slot.value = next;
 		return;
@@ -344,15 +377,15 @@ async function restore() {
 		if (res.status !== 200) return;
 		const d = (await res.json()) as Record<string, unknown>;
 		if (d.tourSlug !== props.tourSlug || d.kind !== 'private') return;
-		if (typeof d.date === 'string' && d.date >= businessDate() && isInSeason(d.date) && withinHorizon(d.date, businessDate())) {
+		if (typeof d.date === 'string' && d.date >= businessDate() && isInSeason(d.date) && withinHorizon(d.date, businessDate(), { start: props.seasonStart, end: props.seasonEnd })) {
 			date.value = d.date;
 			calendar.value?.showSelected();
 		}
-		if (typeof d.slot === 'string' && props.times.includes(d.slot)) slot.value = d.slot;
+		if (typeof d.slot === 'string' && (dated || props.times.includes(d.slot))) slot.value = d.slot;
 		const a = Number(d.adults);
 		const c = Number(d.children) || 0;
 		const i = Number(d.infants) || 0;
-		if (a >= 1 && a + c + i <= MAX_GUESTS) {
+		if (a >= 1 && a + c + i <= maxGuests.value) {
 			adults.value = a;
 			children.value = c;
 			infants.value = i;
@@ -385,7 +418,7 @@ onUnmounted(() => clearInterval(clock));
 	<form class="flow" method="post" action="/api/bookings/draft" novalidate @submit.prevent="submit">
 		<section class="flow__card" aria-labelledby="date-heading">
 			<h2 id="date-heading" class="flow__title"><i class="ti ti-calendar" aria-hidden="true"></i> Choose a date</h2>
-			<p class="flow__sub">The boat and skipper are yours for the day.</p>
+			<p class="flow__sub">The boat and skipper are yours.</p>
 			<BookingCalendar
 				ref="calendar"
 				v-model="date"
@@ -423,7 +456,7 @@ onUnmounted(() => clearInterval(clock));
 					as="select"
 					:options="timeOptions"
 					required
-					:hint="`Leave later if you like, up to ${latest}, in 15-minute steps.`"
+					:hint="timeHint"
 					:error="fieldErrors.slot"
 				/>
 			</div>
@@ -431,7 +464,7 @@ onUnmounted(() => clearInterval(clock));
 
 		<section class="flow__card" aria-labelledby="guests-heading">
 			<h2 id="guests-heading" class="flow__title"><i class="ti ti-users" aria-hidden="true"></i> How many guests?</h2>
-			<p class="flow__sub">Up to {{ MAX_GUESTS }} persons on the boat, infants included. The price is for the whole boat.</p>
+			<p class="flow__sub">Up to {{ maxGuests }} persons on the boat, infants included. The price is for the whole boat.</p>
 			<GuestSteppers
 				v-model:adults="adults"
 				v-model:children="children"
@@ -439,7 +472,7 @@ onUnmounted(() => clearInterval(clock));
 				:age-bands="ageBands"
 				:adult-price="null"
 				:child-price="null"
-				:max="MAX_GUESTS"
+				:max="maxGuests"
 				cap-unit="on the boat"
 				:infants-free="false"
 			/>

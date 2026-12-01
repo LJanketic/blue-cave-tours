@@ -1,5 +1,5 @@
 import { seatCount } from '../booking';
-import { PRIVATE_BOATS_PER_DAY, SEATS_PER_DEPARTURE } from '../../config/booking';
+import { maxGuestsFor, PRIVATE_BOATS_PER_DAY, PRIVATE_TAKES_DEPARTURE } from '../../config/booking';
 import {
 	bookings,
 	deleteLedger,
@@ -131,6 +131,10 @@ function checksOff(): boolean {
 type Need = { kind: 'group'; tourSlug: string; date: string; slot: string; seats: number } | { kind: 'private'; date: string; seats: number };
 
 function needOf(booking: Pick<Booking, 'kind' | 'tourSlug' | 'date' | 'slot' | 'adults' | 'children' | 'infants'>): Need {
+	// A private sunset is that departure's whole boat: every seat, not one of the day's private boats.
+	if (booking.kind === 'private' && PRIVATE_TAKES_DEPARTURE.has(booking.tourSlug)) {
+		return { kind: 'group', tourSlug: booking.tourSlug, date: booking.date, slot: booking.slot, seats: maxGuestsFor(booking.tourSlug) };
+	}
 	return booking.kind === 'private'
 		? { kind: 'private', date: booking.date, seats: seatCount(booking) }
 		: { kind: 'group', tourSlug: booking.tourSlug, date: booking.date, slot: booking.slot, seats: seatCount(booking) };
@@ -226,7 +230,7 @@ export async function resetCapacityBackfill(): Promise<void> {
 }
 
 function limit(need: Need): number {
-	return need.kind === 'private' ? PRIVATE_BOATS_PER_DAY : SEATS_PER_DEPARTURE;
+	return need.kind === 'private' ? PRIVATE_BOATS_PER_DAY : maxGuestsFor(need.tourSlug);
 }
 
 function fits(need: Need, alreadyTaken: number): boolean {

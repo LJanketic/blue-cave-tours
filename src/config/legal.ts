@@ -5,7 +5,7 @@
 export const TERMS_VERSION = '2026-11-27';
 
 /** "Last updated" on the legal pages. */
-export const LEGAL_UPDATED = '27 November 2026';
+export const LEGAL_UPDATED = '29 November 2026';
 
 /**
  * Company details for the imprint, the terms and the privacy policy's

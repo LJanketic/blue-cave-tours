@@ -24,9 +24,11 @@ describe('tours catalog filtering', () => {
 		expect(both.length).toBeLessThanOrEqual(group.length);
 		expect(both.every((t) => t.types.includes('group') && t.types.includes('private'))).toBe(true);
 		const count = (search: string) => filterCatalog(cards, parseCatalogQuery(search)).length;
-		expect(count('?type=short')).toBe(3);
-		expect(count('?type=short&type=private')).toBe(3);
-		expect(count('?type=group&type=short')).toBe(2);
+		// Short: the two Blue Lagoon trips, the custom day and the Sunset Cruise (25 Nov 2026).
+		expect(count('?type=short')).toBe(4);
+		expect(count('?type=short&type=private')).toBe(4);
+		expect(count('?type=group&type=short')).toBe(3);
+		expect(count('?type=sunset')).toBe(1);
 		const hvarGroup = filterCatalog(cards, parseCatalogQuery('?type=group&destination=hvar'));
 		expect(hvarGroup.every((t) => t.types.includes('group') && t.destinationSlugs.includes('hvar'))).toBe(true);
 	});

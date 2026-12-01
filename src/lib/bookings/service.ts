@@ -1,10 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { MAX_GUESTS, parseIsoDate, seatCount, supportsInstantBook } from '../booking';
+import { departuresOn, inTourSeason, MAX_GUESTS, parseIsoDate, seatCount, supportsInstantBook } from '../booking';
 import { isInSeason, seasonLabel, withinHorizon } from '../../config/season';
 import { TERMS_VERSION } from '../../config/legal';
-import { BOOKING_CUTOFF_NOTE } from '../../config/booking';
+import { BOOKING_CUTOFF_NOTE, maxGuestsFor } from '../../config/booking';
 import { computeBookingTotal, formatEuro, lineItemsFor, lineItemsTotal, privateLineItems } from '../price';
-import { DEFAULT_PICKUP_ID, PRIVATE_LISTS, privateDepartureTimes, privateExtra, privatePickup, privateTour, type PrivateLists } from '../../config/private';
+import { DEFAULT_PICKUP_ID, PRIVATE_LISTS, privateDepartureTimes, privateExtra, privatePickup, privateTour, tourPrivateLists, type PrivateLists } from '../../config/private';
 import { EMAIL_RE, PHONE_RE, asciiEmail } from '../contact-validation';
 import { adminEmail, sendEmail, type EmailMessage } from '../email/send';
 import { adminBookingEmail, adminEnquiryEmail, bookingConfirmationEmail, charterQuoteEmail } from '../email/templates';
@@ -55,7 +55,7 @@ export const NOTES_MAX = 500;
 /** Shown to the customer when the server rejects a booking. Redirects carry only these codes. */
 export const BOOKING_ERRORS = {
 	quote: 'This tour is booked on request. Please contact us.',
-	guests: `Choose up to ${MAX_GUESTS} persons in total (infants included), with at least one adult.`,
+	guests: `Too many guests for this departure, or no adult. Up to ${MAX_GUESTS} persons in total (${maxGuestsFor('split-sunset-cruise')} on the Sunset Cruise), infants included, with at least one adult.`,
 	date: 'Choose a date for your tour.',
 	past: `Booking for that departure has closed. ${BOOKING_CUTOFF_NOTE} Please choose another date or time.`,
 	season: `Tours run ${seasonLabel()}. Please choose a date in the season.`,
@@ -63,6 +63,8 @@ export const BOOKING_ERRORS = {
 	full: 'There aren\'t enough seats left on that departure. Please choose another time or date, or contact us and we will try to find you a place.',
 	boat: 'Our private boats are all booked on that date. Please choose another date, or send us a request and we will check what we can offer.',
 	slot: 'Choose one of the departure times.',
+	'tour-season': 'This tour runs on fewer dates than the main season. Please choose a date its calendar offers.',
+	'dated-slot': 'The departure time changes through the season. Please choose the time listed for your date.',
 	name: 'Enter your first and last name.',
 	email: 'Enter a valid email address.',
 	phone: 'Enter a phone number with digits only (+ and spaces are fine).',
@@ -89,14 +91,19 @@ export function isBookingError(code: string | null | undefined): code is Booking
 export function validateBookingInput(tour: TourDetail, input: NewBookingInput, now: Date = new Date()): BookingError | null {
 	if (!supportsInstantBook(tour)) return 'quote';
 	const adults = input.adults ?? 0;
-	if (adults < 1 || seatCount({ adults, children: input.children, infants: input.infants ?? 0 }) > MAX_GUESTS) return 'guests';
+	if (adults < 1 || seatCount({ adults, children: input.children, infants: input.infants ?? 0 }) > maxGuestsFor(tour.slug)) return 'guests';
 	if (!input.date || !parseIsoDate(input.date)) return 'date';
 	if (input.date < businessDate(now)) return 'past';
 	if (!isInSeason(input.date)) return 'season';
-	if (!withinHorizon(input.date, businessDate(now))) return 'horizon';
-	// A tour with fixed departures needs one of them; one with none takes no time (D-16).
+	if (!inTourSeason(tour, input.date)) return 'tour-season';
+	// The tour's own season, like the calendar: a sunset cruise's next season opens 12 months before 1 May.
+	if (!withinHorizon(input.date, businessDate(now), tour.season)) return 'horizon';
+	// A tour with fixed departures needs one that runs that day; one with none takes no time (D-16).
 	const slot = input.slot ?? '';
-	if (tour.departures.length === 0 ? slot !== '' : !tour.departures.some((d) => d.time === slot)) return 'slot';
+	if (tour.departures.length === 0 ? slot !== '' : !departuresOn(tour.departures, input.date).some((d) => d.time === slot)) {
+		// A time that runs on other dates (the sunset cruise's no-JS list): say the time depends on the date.
+		return tour.departures.some((d) => d.time === slot && d.dates) ? 'dated-slot' : 'slot';
+	}
 	// Today's departure may already be closed (cut-off before it leaves): the date alone isn't enough.
 	if (bookingClosed(input.date, slot, now)) return 'past';
 	if (!input.firstName || !input.lastName) return 'name';
@@ -125,17 +132,22 @@ export function validatePrivateBookingInput(
 	// supportsPrivateBook, against `lists`.
 	if (!config || !tour.types.includes('private') || tour.departures.length === 0) return 'private';
 	const adults = input.adults ?? 0;
-	if (adults < 1 || seatCount({ adults, children: input.children, infants: input.infants ?? 0 }) > MAX_GUESTS) return 'guests';
+	if (adults < 1 || seatCount({ adults, children: input.children, infants: input.infants ?? 0 }) > maxGuestsFor(tour.slug)) return 'guests';
 	if (!input.date || !parseIsoDate(input.date)) return 'date';
 	if (input.date < businessDate(now)) return 'past';
 	if (!isInSeason(input.date)) return 'season';
-	if (!withinHorizon(input.date, businessDate(now))) return 'horizon';
+	if (!inTourSeason(tour, input.date)) return 'tour-season';
+	// The tour's own season, like the calendar: a sunset cruise's next season opens 12 months before 1 May.
+	if (!withinHorizon(input.date, businessDate(now), tour.season)) return 'horizon';
 	const slot = input.slot ?? '';
-	if (!privateDepartureTimes(tour.departures[0].time, config.latestDeparture).includes(slot)) return 'slot';
+	// The tour's own time that day (a sunset cruise's moves through the year), shifted within its window.
+	const usual = departuresOn(tour.departures, input.date)[0]?.time;
+	if (!usual || !privateDepartureTimes(usual, config.latestDeparture, config.earliestDeparture).includes(slot)) return 'slot';
 	if (bookingClosed(input.date, slot, now)) return 'past';
-	const known = new Set(lists.extras.map((extra) => extra.id));
+	const own = tourPrivateLists(tour.slug, lists);
+	const known = new Set(own.extras.map((extra) => extra.id));
 	if (input.extras.length > known.size || new Set(input.extras).size !== input.extras.length || !input.extras.every((id) => known.has(id))) return 'extras';
-	if (!privatePickup(input.pickup, lists)) return 'pickup';
+	if (!privatePickup(input.pickup, own)) return 'pickup';
 	if (!input.firstName || !input.lastName) return 'name';
 	if (!input.email || !EMAIL_RE.test(input.email)) return 'email';
 	// Optional, but a number the crew can call when given.
@@ -239,7 +251,7 @@ async function createPendingPrivateBooking(tour: TourDetail, input: PrivateBooki
 	// The day's private boat(s) already sold: refused here, so the guest asks for a quote instead (capacity.ts).
 	const taken = await capacityErrorOrSkip({ kind: 'private', tourSlug: tour.slug, date, slot: input.slot ?? '', adults: input.adults ?? 0, children: input.children, infants: input.infants ?? 0 }, now);
 	if (taken) return { ok: false, error: taken };
-	const lineItems = privateLineItems(tour.slug, date, input.extras, input.pickup, lists);
+	const lineItems = privateLineItems(tour.slug, date, input.extras, input.pickup, tourPrivateLists(tour.slug, lists));
 	if (!lineItems) return { ok: false, error: 'private' };
 	const pickup = input.pickup !== DEFAULT_PICKUP_ID ? privatePickup(input.pickup, lists)?.label : undefined;
 

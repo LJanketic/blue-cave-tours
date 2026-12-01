@@ -39,6 +39,7 @@ describe('Tour sheet, 4 Nov 2026', () => {
 			'Blue Lagoon Tour, Drvenik — Morning',
 			'Blue Lagoon Tour, Drvenik — Afternoon',
 			'Split to Dubrovnik (One-way)',
+			'Split Sunset Cruise',
 			'Create Your Perfect Day at Sea',
 		]);
 	});
@@ -88,7 +89,8 @@ describe('Tour sheet, 4 Nov 2026', () => {
 	});
 
 	it('gives every sheet tour its FAQs, the sheet inclusions, the safety line and languages', () => {
-		for (const t of tours.filter((x) => x.slug !== 'create-perfect-day-private')) {
+		// The sheet's tours: not the custom day, nor the Sunset Cruise (added 25 Nov 2026, after the sheet).
+		for (const t of tours.filter((x) => x.slug !== 'create-perfect-day-private' && x.slug !== 'split-sunset-cruise')) {
 			expect(t.faqs?.length, t.slug).toBeGreaterThanOrEqual(8);
 			expect(t.included.slice(0, 5), t.slug).toEqual(['Crew', 'Fuel', 'Bottled water', 'Snorkelling masks', 'Safety equipment']);
 			expect(t.importantInfo, t.slug).toBe('Emergency life jackets on board are not meant for swimming.');

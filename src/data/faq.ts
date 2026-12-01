@@ -1,7 +1,8 @@
 import { CANCELLATION_FULL, CANCELLATION_WEATHER } from '../config/cancellation';
 import { MAX_GUESTS } from '../lib/booking';
+import { maxGuestsFor } from '../config/booking';
 import { priceSeasonDates } from '../config/season';
-import { PRIVATE_TOURS } from '../config/private';
+import { ALL_PRIVATE_LISTS, PRIVATE_TOURS } from '../config/private';
 import { CHILD_MAX_AGE, INFANT_MAX_AGE, PRICE_LIST } from './prices';
 
 /**
@@ -17,6 +18,7 @@ const PRIVATE_BOAT_NAMES: Record<string, string> = {
 	'blue-lagoon-morning': 'Blue Lagoon morning',
 	'blue-lagoon-afternoon': 'Blue Lagoon afternoon',
 	'dubrovnik-one-way': 'Split to Dubrovnik',
+	'split-sunset-cruise': 'Sunset Cruise',
 };
 
 const euros = (amount: number) => `€${amount.toLocaleString('en-GB')}`;
@@ -27,16 +29,28 @@ const euros = (amount: number) => `€${amount.toLocaleString('en-GB')}`;
  * one clause per tour ("a private Blue Cave boat is €1,500 (low season) or
  * €2,000 (peak); …") when they differ.
  */
-export function privateBoatSentence(tours: typeof PRIVATE_TOURS = PRIVATE_TOURS): string {
+export function privateBoatSentence(tours: typeof PRIVATE_TOURS = PRIVATE_TOURS, allTours: typeof PRIVATE_TOURS = ALL_PRIVATE_LISTS.tours): string {
 	const entries = Object.entries(tours);
+	// "Every fixed-route tour" only when every private tour is on sale: in live mode the unconfirmed ones are quotes.
+	const everyTour = entries.length > 1 && Object.keys(allTours).every((slug) => Object.hasOwn(tours, slug));
 	for (const [slug] of entries) {
 		if (!PRIVATE_BOAT_NAMES[slug]) throw new Error(`No FAQ name for the private tour ${slug} (src/data/faq.ts PRIVATE_BOAT_NAMES)`);
 	}
 	if (!entries.length) return 'Private experiences are quoted on request.';
 	const [first] = entries.map(([, { boat }]) => boat);
 	const oneFlatPrice = first.low === first.peak && entries.every(([, { boat }]) => boat.low === first.low && boat.peak === first.peak);
-	if (oneFlatPrice) {
+	if (oneFlatPrice && everyTour) {
 		return `A private boat is ${euros(first.low)} on every fixed-route tour, in any season; Create Your Perfect Day is quoted on request.`;
+	}
+	// Every price flat, and most tours share one: "€1,200 on every fixed-route tour except the Sunset Cruise (€500)".
+	if (everyTour && entries.every(([, { boat }]) => boat.low === boat.peak)) {
+		const counts = new Map<number, number>();
+		for (const [, { boat }] of entries) counts.set(boat.low, (counts.get(boat.low) ?? 0) + 1);
+		const [common, commonCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+		if (commonCount > 1) {
+			const others = entries.filter(([, { boat }]) => boat.low !== common).map(([slug, { boat }]) => `the ${PRIVATE_BOAT_NAMES[slug]} (${euros(boat.low)})`);
+			return `A private boat is ${euros(common)} on every fixed-route tour except ${others.join(' and ')}, in any season; Create Your Perfect Day is quoted on request.`;
+		}
 	}
 	const list = entries
 		.map(([slug, { boat }]) =>
@@ -54,10 +68,11 @@ export function privateBoatSentence(tours: typeof PRIVATE_TOURS = PRIVATE_TOURS)
  * booking flow charges.
  */
 export function pricingAnswer(): string {
-	const lines = PRICE_LIST.map(
-		({ label, prices }) =>
-			`${label}: ${euros(prices.low.adult)} per adult and ${euros(prices.low.child)} per child in low season, ${euros(prices.peak.adult)} and ${euros(prices.peak.child)} in peak season.`,
-	);
+	const lines = PRICE_LIST.map(({ label, prices }) => {
+		const one = prices.low.adult;
+		if ([prices.low.child, prices.peak.adult, prices.peak.child].every((amount) => amount === one)) return `${label}: ${euros(one)} per person in every season.`;
+		return `${label}: ${euros(prices.low.adult)} per adult and ${euros(prices.low.child)} per child in low season, ${euros(prices.peak.adult)} and ${euros(prices.peak.child)} in peak season.`;
+	});
 	return [
 		`Group tour prices are per person (children up to ${CHILD_MAX_AGE} pay the child price; infants up to ${INFANT_MAX_AGE} travel free) and depend on the season of your tour date, not the day you book.`,
 		`Low season is ${priceSeasonDates('low')}; peak season is ${priceSeasonDates('peak')}.`,
@@ -88,12 +103,12 @@ export const FAQ_ITEMS: FaqItem[] = [
 		category: 'booking',
 		question: 'What’s included in the price?',
 		answer:
-			'The boat tour, a professional skipper, fuel, bottled water, snorkelling masks, safety equipment, insurance and VAT. Lunch, restaurant drinks and entrance tickets (such as the Blue Cave ticket) are not included.',
+			'The boat tour, a professional skipper, fuel, bottled water, snorkelling masks, safety equipment, insurance and VAT. Lunch, restaurant drinks and entrance tickets (such as the Blue Cave ticket) are not included. The sunset cruise lists its own on its tour page.',
 	},
 	{
 		category: 'booking',
 		question: 'Do I need to book in advance?',
-		answer: `We recommend it, especially in peak season (${priceSeasonDates('peak')}): each departure takes at most ${MAX_GUESTS} persons.`,
+		answer: `We recommend it, especially in peak season (${priceSeasonDates('peak')}): each departure takes at most ${MAX_GUESTS} persons (${maxGuestsFor('split-sunset-cruise')} on the sunset cruise).`,
 		link: { href: '/tours/', label: 'Browse tours' },
 	},
 	{

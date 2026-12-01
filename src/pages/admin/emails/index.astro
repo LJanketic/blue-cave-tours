@@ -8,6 +8,7 @@ import { DELIVERY_LABELS } from '../../../lib/email/send';
 
 const KIND: Record<OutboxEmail['kind'], { label: string; icon: string }> = {
 	booking_confirmation: { label: 'To customer', icon: 'ti-user' },
+	booking_reminder: { label: 'Reminder to customer', icon: 'ti-calendar-check' },
 	admin_booking: { label: 'New booking', icon: 'ti-ticket' },
 	admin_enquiry: { label: 'New enquiry', icon: 'ti-headset' },
 	charter_quote: { label: 'Quote to customer', icon: 'ti-receipt' },

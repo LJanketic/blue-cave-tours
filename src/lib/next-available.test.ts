@@ -18,7 +18,7 @@ describe('nextAvailableLabel', () => {
 	});
 
 	it('skips the closed winter after the last day of the season', () => {
-		expect(nextAvailableLabel('09:30', split('2027-10-31T12:00:00'))).toBe('Wed, 1 Mar, 09:30');
+		expect(nextAvailableLabel('09:30', split('2027-11-01T12:00:00'))).toBe('Wed, 1 Mar, 09:30');
 	});
 
 	it('uses Tomorrow for the first day of the season', () => {

@@ -49,7 +49,7 @@ describe('computeBookingTotal', () => {
 describe('seasonalPriceSummary', () => {
 	it('lists both seasons with their dates', () => {
 		expect(seasonalPriceSummary(PRICE_BLUE_CAVE)).toBe(
-			'Low season (1 Mar–31 May, 15 Sep–31 Oct): €149 per adult, €129 per child. Peak season (1 Jun–14 Sep): €159 per adult, €139 per child.',
+			'Low season (1 Mar–31 May, 15 Sep–1 Nov): €149 per adult, €129 per child. Peak season (1 Jun–14 Sep): €159 per adult, €139 per child.',
 		);
 	});
 });

@@ -60,12 +60,16 @@ function oldIsSunsetTour(tour: (typeof tours)[number]): boolean {
 	return `${tour.title} ${tour.tagline} ${tour.slug} ${tour.shortDescription}`.toLowerCase().includes('sunset');
 }
 
+/** Tours added after the migration, with no old copy to compare against. */
+const ADDED_LATER = new Set(['split-sunset-cruise']);
+const migrated = tours.filter((t) => !ADDED_LATER.has(t.slug));
+
 describe('catalog migration (PR 1b)', () => {
-	it('covers every tour', () => {
-		expect(tours.map((t) => t.slug).sort()).toEqual(Object.keys(OLD_FROM_PRICE).sort());
+	it('covers every tour that existed then', () => {
+		expect(migrated.map((t) => t.slug).sort()).toEqual(Object.keys(OLD_FROM_PRICE).sort());
 	});
 
-	for (const tour of tours) {
+	for (const tour of migrated) {
 		describe(tour.slug, () => {
 			it('peak prices equal the old copy', () => {
 				expect(tour.prices?.peak.adult ?? null).toBe(parseAdultPrice(OLD_FROM_PRICE[tour.slug]));

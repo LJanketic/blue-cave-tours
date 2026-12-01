@@ -227,7 +227,7 @@ describe('the hourly digest (round 2, N3)', () => {
 		await notifyPaymentNotOpen(created.booking.id, ORIGIN, later(0.5));
 		// That hour's digest had gone: the hourly run sends the next.
 		expect(await digests()).toHaveLength(1);
-		expect(await runHourly(ORIGIN, later(1))).toEqual({ digestSent: true });
+		expect(await runHourly(ORIGIN, later(1))).toMatchObject({ digestSent: true });
 		const latest = (await digests()).find((e) => e.subject === '2 bookings waiting for confirmation (1 new)');
 		expect(latest).toBeDefined();
 		for (const body of [latest?.html ?? '', latest?.text ?? '']) {
@@ -244,12 +244,12 @@ describe('the hourly digest (round 2, N3)', () => {
 	});
 
 	it('does nothing when no booking started waiting since the last digest: no listing, no email', async () => {
-		expect(await runHourly(ORIGIN, later(1))).toEqual({ digestSent: false });
+		expect(await runHourly(ORIGIN, later(1))).toMatchObject({ digestSent: false });
 		await waiting();
 		expect(await digests()).toHaveLength(1);
 		// Still waiting, but already in a digest: no hourly reminder.
-		expect(await runHourly(ORIGIN, later(1))).toEqual({ digestSent: false });
-		expect(await runHourly(ORIGIN, later(2))).toEqual({ digestSent: false });
+		expect(await runHourly(ORIGIN, later(1))).toMatchObject({ digestSent: false });
+		expect(await runHourly(ORIGIN, later(2))).toMatchObject({ digestSent: false });
 		expect(await digests()).toHaveLength(1);
 		// Nor its hour's counter: an hour with nothing due leaves it for a booking later that hour.
 		expect(await nextCounterValue(`admin-waiting-digest:hour:${later(2).toISOString().slice(0, 13)}`)).toBe(1);
@@ -261,7 +261,7 @@ describe('the hourly digest (round 2, N3)', () => {
 		if (!created.ok) throw new Error(created.error);
 		await notifyPaymentNotOpen(created.booking.id, ORIGIN, later(0.5));
 		await confirm(created.booking.id, later(0.6));
-		expect(await runHourly(ORIGIN, later(1))).toEqual({ digestSent: false });
+		expect(await runHourly(ORIGIN, later(1))).toMatchObject({ digestSent: false });
 		expect(await digests()).toHaveLength(1);
 	});
 
@@ -278,7 +278,7 @@ describe('the hourly digest (round 2, N3)', () => {
 		const created = await createPendingBooking(tour, input(), NOW);
 		if (!created.ok) throw new Error(created.error);
 		await notifyPaymentNotOpen(created.booking.id, ORIGIN, NOW);
-		expect(await runHourly(ORIGIN, later(1))).toEqual({ digestSent: true });
+		expect(await runHourly(ORIGIN, later(1))).toMatchObject({ digestSent: true });
 		const [digest] = await digests();
 		expect(digest.subject).toBe(`${DIGEST_MAX_ITEMS + 6} bookings waiting for confirmation (${DIGEST_MAX_ITEMS + 6} new)`);
 		expect(digest.text.match(/ \(new\)\n/g)).toHaveLength(DIGEST_MAX_ITEMS);

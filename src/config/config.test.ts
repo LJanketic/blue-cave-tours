@@ -5,12 +5,13 @@ import { isInSeason, seasonLabel } from './season';
 import { caveEntryNote, showsBestseller } from '../lib/tour-display';
 
 describe('season', () => {
-	it('runs from 1 March to 31 October; the boats are out of the water in winter', () => {
+	it('runs from 1 March to 1 November; the boats are out of the water in winter', () => {
 		expect(isInSeason('2027-03-01')).toBe(true);
 		expect(isInSeason('2027-10-31')).toBe(true);
-		expect(isInSeason('2026-11-01')).toBe(false);
+		expect(isInSeason('2026-11-01')).toBe(true);
+		expect(isInSeason('2026-11-02')).toBe(false);
 		expect(isInSeason('2027-01-15')).toBe(false);
-		expect(seasonLabel()).toBe('1 March to 31 October');
+		expect(seasonLabel()).toBe('1 March to 1 November');
 	});
 });
 

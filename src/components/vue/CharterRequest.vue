@@ -10,6 +10,7 @@
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { MAX_GUESTS, guestSummaryFromCounts, parseIsoDate } from '../../lib/booking';
+import { maxGuestsFor } from '../../config/booking';
 import { EMAIL_RE, HONEYPOT_FIELD, PHONE_RE } from '../../lib/contact-validation';
 import { CHARTER_LIMITS } from '../../lib/charter';
 import { CHARTER_DEFAULT_HOURS, CHARTER_DEFAULT_TIME, CHARTER_TIME_RE } from '../../config/charter';
@@ -68,6 +69,8 @@ let clock: ReturnType<typeof setInterval> | undefined;
 
 const routeOptions = computed(() => props.routes.map((r) => ({ value: r.id, label: r.label, sub: r.sub, icon: r.icon })));
 const chosenRoute = computed(() => props.routes.find((r) => r.id === route.value));
+/** Guests on the boat for the chosen route (12 on the sunset cruise, src/config/booking.ts). */
+const maxGuests = computed(() => (chosenRoute.value ? Math.min(...chosenRoute.value.matches.map(maxGuestsFor)) : MAX_GUESTS));
 
 /** Choosing a route suggests its usual departure and length; the guest can change both. */
 watch(route, (id) => {
@@ -238,7 +241,7 @@ onUnmounted(() => clearInterval(clock));
 
 		<section class="flow__card" aria-labelledby="guests-heading">
 			<h2 id="guests-heading" class="flow__title"><i class="ti ti-users" aria-hidden="true"></i> Guests</h2>
-			<p class="flow__sub">Up to {{ MAX_GUESTS }} persons on the boat, infants included.</p>
+			<p class="flow__sub">Up to {{ maxGuests }} persons on the boat, infants included.</p>
 			<GuestSteppers
 				v-model:adults="adults"
 				v-model:children="children"
@@ -246,7 +249,7 @@ onUnmounted(() => clearInterval(clock));
 				:age-bands="ageBands"
 				:adult-price="null"
 				:child-price="null"
-				:max="MAX_GUESTS"
+				:max="maxGuests"
 				cap-unit="on the boat"
 				:infants-free="false"
 			/>

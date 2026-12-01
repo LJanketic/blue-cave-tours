@@ -135,7 +135,7 @@ async function resendError(res: Response): Promise<string> {
  *
  * Never throws. A booking must not fail because an email couldn't be sent.
  */
-export async function sendEmail(message: EmailMessage): Promise<OutboxEmail> {
+export async function sendEmail(message: EmailMessage, options: { idempotencyKey?: string } = {}): Promise<OutboxEmail> {
 	const email: OutboxEmail = {
 		...message,
 		id: newId(),
@@ -168,7 +168,8 @@ export async function sendEmail(message: EmailMessage): Promise<OutboxEmail> {
 							Authorization: `Bearer ${apiKey}`,
 							'Content-Type': 'application/json',
 							// Same outbox record, same email: Resend drops a repeat within 24 hours, so the retry is safe.
-							'Idempotency-Key': email.id,
+							// A caller that may send the same email again from a later run (reminders) passes its own stable key.
+							'Idempotency-Key': options.idempotencyKey ?? email.id,
 						},
 						body: JSON.stringify({
 							from: `${sender.name.replace(/[<>"]/g, '')} <${sender.address}>`,
