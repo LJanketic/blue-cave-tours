@@ -1,7 +1,7 @@
 import { seatCount } from '../booking';
 import { isDeadQuote } from '../bookings/service';
 import { onBoard, paidThroughOutdatedDeploy, takesSeats } from '../bookings/capacity';
-import { maxGuestsFor, PRIVATE_BOATS_PER_DAY } from '../../config/booking';
+import { maxGuestsFor, PRIVATE_BOATS_PER_DAY, PRIVATE_TAKES_DEPARTURE } from '../../config/booking';
 import { isCharterQuote, type Booking } from '../bookings/store';
 
 export type Departure = {
@@ -85,7 +85,8 @@ function findBoatlessPrivate(departures: Departure[]): void {
 	const perDay = PRIVATE_BOATS_PER_DAY;
 	// As in the ledger: demo data, demo payments on production and outdated deploys take no boat.
 	const held = departures
-		.filter((d) => d.private)
+		// A private sunset takes its own departure's seats, not one of the day's private boats (PRIVATE_TAKES_DEPARTURE).
+		.filter((d) => d.private && !PRIVATE_TAKES_DEPARTURE.has(d.tourSlug))
 		.flatMap((d) => d.passengers.filter(takesSeats).map((booking) => ({ booking, departure: d })));
 	let takenBefore = 0;
 	for (const { booking, departure } of held.sort((a, b) => seatOrder(a.booking, b.booking))) {

@@ -13,9 +13,9 @@ export function arrivalNote(booking: Pick<Booking, 'kind' | 'slot' | 'pickup'>, 
 	const arrival = arrivalFor(departures, booking.slot);
 	const onTimeAt = arrival?.minutesEarly === 0 ? arrival.time : null;
 	const early = arrival && arrival.minutesEarly > 0 && arrival.minutesEarly !== DEFAULT_MINUTES_EARLY ? `by ${arrival.time}, ${arrival.minutesEarly} minutes before departure` : null;
-	if (booking.pickup) return `The boat and skipper are yours for the day. We pick you up at ${booking.pickup}, and confirm the pick-up time with you before your departure.`;
+	if (booking.pickup) return `The boat and skipper are yours. We pick you up at ${booking.pickup}, and confirm the pick-up time with you before your departure.`;
 	if (booking.kind === 'private') {
-		return `The boat and skipper are yours for the day. Please be at the meeting point ${onTimeAt ? `on time for your ${onTimeAt} departure` : (early ?? '15 minutes before departure')}, so you get every minute of your day.`;
+		return `The boat and skipper are yours. Please be at the meeting point ${onTimeAt ? `on time for your ${onTimeAt} departure` : (early ?? '15 minutes before departure')}, so you get every minute of it.`;
 	}
 	return `As you'll be joining a group, please be at the meeting point ${onTimeAt ? `on time for the ${onTimeAt} departure` : (early ?? 'at least 15 minutes before departure')}. The boat can't wait, and we don't want to keep your fellow travelers waiting.`;
 }

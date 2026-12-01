@@ -1,4 +1,4 @@
-import { sendDueReminders } from './bookings/reminders';
+import { HOURLY_BUDGET_MS, sendDueReminders } from './bookings/reminders';
 import { sendWaitingDigest } from './bookings/waiting';
 
 /**
@@ -25,12 +25,14 @@ export function hourlySiteOrigin(env: Record<string, string | undefined>, siteUr
  * stop the other.
  */
 export async function runHourly(siteOrigin: string, now: Date = new Date()): Promise<{ digestSent: boolean; remindersSent: number }> {
+	// One budget for the whole run, digest included: the reminders stop starting sends in time (PR #31 review).
+	const deadline = Date.now() + HOURLY_BUDGET_MS;
 	const digestSent = await sendWaitingDigest(siteOrigin, now).catch((err) => {
 		console.error('[hourly] waiting-for-confirmation digest failed', err);
 		return false;
 	});
 	console.log('[hourly] waiting-for-confirmation digest', digestSent ? 'sent' : 'not due');
-	const remindersSent = await sendDueReminders(siteOrigin, now).catch((err) => {
+	const remindersSent = await sendDueReminders(siteOrigin, now, deadline).catch((err) => {
 		console.error('[hourly] day-before reminders failed', err);
 		return 0;
 	});

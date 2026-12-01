@@ -137,10 +137,14 @@ describe('private experience (pay now)', () => {
 	it('takes the usual departure and 15-minute steps up to 10:00, and only listed extras and pick-ups, as the config stands', () => {
 		const check = (over: Partial<PrivateBookingInput>) => validatePrivateBookingInput(tour, { ...privateInput, ...over }, NOW);
 		expect(check({})).toBeNull();
-		// Blue Cave: 15-minute steps from 07:20 up to the 10:00 latest (Mare, 25 Nov 2026); off the steps, before 07:20 or after 10:00 is refused.
-		expect(check({ slot: '07:35' })).toBeNull();
+		// Blue Cave: its own 07:20, then quarter hours from the 07:30 earliest pick-up up to the 10:00 latest (Mare,
+		// 25 Nov 2026; grid fixed in the PR #31 review). Off the quarter hours, before 07:20 or after 10:00 is refused.
+		expect(check({ slot: '07:20' })).toBeNull();
+		expect(check({ slot: '07:30' })).toBeNull();
+		expect(check({ slot: '08:30' })).toBeNull();
 		expect(check({ slot: '10:00' })).toBeNull();
-		expect(check({ slot: '08:30' })).toBe('slot');
+		expect(check({ slot: '07:35' })).toBe('slot');
+		expect(check({ slot: '08:05' })).toBe('slot');
 		expect(check({ slot: '10:15' })).toBe('slot');
 		expect(check({ slot: '11:00' })).toBe('slot');
 		expect(check({ slot: '07:05' })).toBe('slot');

@@ -17,7 +17,7 @@ import { datesLabel, SEASON_END, SEASON_START, seasonLabel, seasonRangeLabel } f
 import { CANCELLATION_PRIVATE_HREF } from '../../../config/cancellation';
 import { CHARTER_ROUTES, closestDuration } from '../../../config/charter';
 import { charterUrl } from '../../../config/routes';
-import { DEFAULT_PICKUP_ID, PRIVATE_LISTS, privateDepartureTimes, privateTour, tourPrivateLists } from '../../../config/private';
+import { DEFAULT_PICKUP_ID, PRIVATE_LISTS, privateDepartureTimes, privateTour, privateWindow, tourPrivateLists } from '../../../config/private';
 import { maxGuestsFor } from '../../../config/booking';
 import SiteLayout from '../../../layouts/SiteLayout.astro';
 import BookingShell from '../../../components/booking/BookingShell.astro';
@@ -46,7 +46,9 @@ const quoteOnly = !supportsPrivateBook(tour);
 const firstDeparture = tour.departures[0];
 // The catalog departure (later ones only with an operator latest departure); none means the guest picks a time.
 const privateConfig = quoteOnly ? undefined : privateTour(tour.slug);
-const times = firstDeparture ? privateDepartureTimes(firstDeparture.time, privateConfig?.latestDeparture, privateConfig?.earliestDeparture) : [];
+// The window is a time fact, not a price: a quote-only tour (live mode, placeholder price) keeps it too.
+const privateTimes = privateWindow(tour.slug);
+const times = firstDeparture ? privateDepartureTimes(firstDeparture.time, privateTimes.latest, privateTimes.earliest) : [];
 // The sunset cruise: the date sets the time (Departure.dates), so the island gets the departures instead.
 const datedDepartures = tour.departures.some((d) => d.dates) ? tour.departures : undefined;
 // What this tour sells: its own extras and pick-ups when its config limits them.

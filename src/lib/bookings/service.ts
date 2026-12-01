@@ -63,6 +63,8 @@ export const BOOKING_ERRORS = {
 	full: 'There aren\'t enough seats left on that departure. Please choose another time or date, or contact us and we will try to find you a place.',
 	boat: 'Our private boats are all booked on that date. Please choose another date, or send us a request and we will check what we can offer.',
 	slot: 'Choose one of the departure times.',
+	'tour-season': 'This tour runs on fewer dates than the main season. Please choose a date its calendar offers.',
+	'dated-slot': 'The departure time changes through the season. Please choose the time listed for your date.',
 	name: 'Enter your first and last name.',
 	email: 'Enter a valid email address.',
 	phone: 'Enter a phone number with digits only (+ and spaces are fine).',
@@ -92,12 +94,16 @@ export function validateBookingInput(tour: TourDetail, input: NewBookingInput, n
 	if (adults < 1 || seatCount({ adults, children: input.children, infants: input.infants ?? 0 }) > maxGuestsFor(tour.slug)) return 'guests';
 	if (!input.date || !parseIsoDate(input.date)) return 'date';
 	if (input.date < businessDate(now)) return 'past';
-	if (!isInSeason(input.date) || !inTourSeason(tour, input.date)) return 'season';
+	if (!isInSeason(input.date)) return 'season';
+	if (!inTourSeason(tour, input.date)) return 'tour-season';
 	// The tour's own season, like the calendar: a sunset cruise's next season opens 12 months before 1 May.
 	if (!withinHorizon(input.date, businessDate(now), tour.season)) return 'horizon';
 	// A tour with fixed departures needs one that runs that day; one with none takes no time (D-16).
 	const slot = input.slot ?? '';
-	if (tour.departures.length === 0 ? slot !== '' : !departuresOn(tour.departures, input.date).some((d) => d.time === slot)) return 'slot';
+	if (tour.departures.length === 0 ? slot !== '' : !departuresOn(tour.departures, input.date).some((d) => d.time === slot)) {
+		// A time that runs on other dates (the sunset cruise's no-JS list): say the time depends on the date.
+		return tour.departures.some((d) => d.time === slot && d.dates) ? 'dated-slot' : 'slot';
+	}
 	// Today's departure may already be closed (cut-off before it leaves): the date alone isn't enough.
 	if (bookingClosed(input.date, slot, now)) return 'past';
 	if (!input.firstName || !input.lastName) return 'name';
@@ -129,7 +135,8 @@ export function validatePrivateBookingInput(
 	if (adults < 1 || seatCount({ adults, children: input.children, infants: input.infants ?? 0 }) > maxGuestsFor(tour.slug)) return 'guests';
 	if (!input.date || !parseIsoDate(input.date)) return 'date';
 	if (input.date < businessDate(now)) return 'past';
-	if (!isInSeason(input.date) || !inTourSeason(tour, input.date)) return 'season';
+	if (!isInSeason(input.date)) return 'season';
+	if (!inTourSeason(tour, input.date)) return 'tour-season';
 	// The tour's own season, like the calendar: a sunset cruise's next season opens 12 months before 1 May.
 	if (!withinHorizon(input.date, businessDate(now), tour.season)) return 'horizon';
 	const slot = input.slot ?? '';

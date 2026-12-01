@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tours } from '../data/tour-catalog';
-import { ALL_PRIVATE_LISTS, tourPrivateLists, DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, PRIVATE_EXTRAS, PRIVATE_PICKUPS, PRIVATE_TOURS, privateDepartureTimes, privatePickup, privateTour, sellablePrivateLists, unconfirmedPrivateValues } from './private';
+import { ALL_PRIVATE_LISTS, tourPrivateLists, DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, PRIVATE_EXTRAS, PRIVATE_PICKUPS, PRIVATE_TOURS, privateDepartureTimes, privatePickup, privateTour, privateWindow, sellablePrivateLists, unconfirmedPrivateValues } from './private';
 import { CHARTER_ROUTES } from './charter';
 import { charterUrl } from './routes';
 import { offersPrivateFlow, supportsPrivateBook } from '../lib/booking';
@@ -59,7 +59,12 @@ describe('PRIVATE_TOURS', () => {
 			expect(first, slug).not.toBe('');
 			if (config.latestDeparture !== undefined) expect(config.latestDeparture >= first, slug).toBe(true);
 			expect(config.boat.low, slug).toBeLessThanOrEqual(config.boat.peak);
-			// A pick-up off the list is sent as a charter request on this tour's route.
+			// A pick-up off the list is sent as a charter request on this tour's route. The sunset cruise has
+			// none: its price is confirmed and its only pick-up is the Riva, so it never sends a request.
+			if (slug === 'split-sunset-cruise') {
+				expect(config.confirmed && config.pickups?.join() === 'riva', slug).toBe(true);
+				continue;
+			}
 			expect(CHARTER_ROUTES.some((r) => r.tourSlug === slug || r.aliases?.includes(slug)), slug).toBe(true);
 		}
 	});
@@ -104,7 +109,8 @@ describe('the private booking step', () => {
 	});
 
 	it('can send a quote request on every tour that offers it: each has a charter route', () => {
-		for (const tour of tours.filter(offersPrivateFlow)) {
+		// Not the sunset cruise: always pay-now (confirmed €500, Riva only), so it never sends a request.
+		for (const tour of tours.filter(offersPrivateFlow).filter((t) => t.slug !== 'split-sunset-cruise')) {
 			expect(CHARTER_ROUTES.some((r) => r.tourSlug === tour.slug || r.aliases?.includes(tour.slug)), tour.slug).toBe(true);
 		}
 	});
@@ -221,3 +227,18 @@ describe('public/_redirects: private booking steps', () => {
 		expect(rules.some(([from]) => from.startsWith('/book/:'))).toBe(false);
 	});
 });
+
+describe('departure windows (PR #31 review)', () => {
+	it('gives Blue Cave its own 07:20, then quarter hours from the 07:30 earliest pick-up to 10:00', () => {
+		const { earliest, latest } = privateWindow('blue-cave-hvar-5-islands');
+		expect(privateDepartureTimes('07:20', latest, earliest)).toEqual(['07:20', '07:30', '07:45', '08:00', '08:15', '08:30', '08:45', '09:00', '09:15', '09:30', '09:45', '10:00']);
+	});
+
+	it('keeps every window in live mode, when the placeholder-priced tours fall back to a quote request', () => {
+		const live = sellablePrivateLists(ALL_PRIVATE_LISTS, 'live');
+		expect(live.tours['golden-horn-brac-hvar']).toBeUndefined();
+		expect(privateWindow('golden-horn-brac-hvar')).toEqual({ earliest: '07:30', latest: '11:00' });
+		expect(privateWindow('dubrovnik-one-way')).toEqual({ earliest: '07:30', latest: '10:00' });
+	});
+});
+

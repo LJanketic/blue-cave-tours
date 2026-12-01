@@ -127,7 +127,7 @@ describe('private experience endpoints', () => {
 	});
 
 	it.each([
-		['a time off the 15-minute steps', { slot: '07:30' }, 'slot', 'slot'],
+		['a time off the 15-minute steps', { slot: '07:35' }, 'slot', 'slot'],
 		['a time after the 11:00 latest departure', { slot: '11:15' }, 'slot', 'slot'],
 		['an extra off the list', { extras: ['helicopter'] }, 'extras', 'extras'],
 		['an "other" pick-up', { pickup: 'other' }, 'pickup', 'pickup'],

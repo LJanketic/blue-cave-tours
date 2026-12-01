@@ -5,7 +5,7 @@ import { PHOTO } from './tour-photos';
 import { CHILD_MAX_AGE, INFANT_MAX_AGE, PRICE_BLUE_CAVE, PRICE_BLUE_LAGOON, PRICE_GOLDEN_HORN, PRICE_SUNSET } from './prices';
 import { MAX_GUESTS } from '../lib/booking';
 import { maxGuestsFor } from '../config/booking';
-import { PRIVATE_TOURS } from '../config/private';
+import { privateWindow } from '../config/private';
 
 /**
  * A private-only tour's start, from src/config/private.ts: "09:00 (or any time
@@ -13,10 +13,10 @@ import { PRIVATE_TOURS } from '../config/private';
  * copy follows the config when Vedro confirms other times.
  */
 function privateStart(slug: string, time: string): string {
-	const config = PRIVATE_TOURS[slug];
-	const latest = config?.latestDeparture;
-	const earliest = config?.earliestDeparture && config.earliestDeparture < time ? config.earliestDeparture : time;
+	const { earliest: first, latest } = privateWindow(slug);
+	const earliest = first ?? time;
 	if (!latest || (latest === time && earliest === time)) return time;
+	if (time < earliest) return `any time from ${earliest} to ${latest}`;
 	return earliest === time ? `${time}, or later up to ${latest}` : `${time} (or any time from ${earliest} to ${latest})`;
 }
 
@@ -553,7 +553,7 @@ export const tours: TourDetail[] = [
 		title: 'Split Sunset Cruise',
 		seoHeadings: { about: 'About the Split sunset cruise', itinerary: 'Cruise itinerary — along the Split coast from ACI Marina to Kašjuni', faq: 'Questions about the sunset cruise' },
 		tagline: '1.5 hours · Split coast at sunset',
-		shortDescription: `An evening speedboat cruise from Split’s Riva along the coast from ACI Marina to Kašjuni, with a 30-minute swim stop, timed to the sunset. Up to ${maxGuestsFor(SUNSET_SLUG)} guests, or the whole boat privately.`,
+		shortDescription: `An evening boat cruise from Split’s Riva along the coast from ACI Marina to Kašjuni, with a 30-minute swim stop, timed to the sunset. Up to ${maxGuestsFor(SUNSET_SLUG)} guests, or the whole boat privately.`,
 		availability: `Every day, ${seasonRangeLabel(SUNSET_SEASON.start, SUNSET_SEASON.end)}`,
 		scheduleLabel: 'Evening: about 1.5 hours, timed to the sunset',
 		departure: 'Between 18:00 and 19:00, depending on the date',
@@ -567,11 +567,11 @@ export const tours: TourDetail[] = [
 		itineraryLabel: 'Evening itinerary',
 		itinerary: [
 			{ timeLabel: 'By the date', label: 'Departure — Split Riva, stand number 14', description: `The time follows the sunset: ${SUNSET_TIMES}.`, icon: 'map-pin' },
-			{ label: 'Along the coast from ACI Marina to Kašjuni', description: 'Sightseeing along Split’s coastline and the Marjan peninsula.', icon: 'sailboat' },
-			{ timeLabel: '~30 min', label: 'Swim stop by the Institute of Oceanography', description: 'Half an hour to swim before heading back.', icon: 'swimming' },
+			{ label: 'Along the coast from ACI Marina to Kašjuni', description: 'Sightseeing along the coast.', icon: 'sailboat' },
+			{ timeLabel: '~30 min', label: 'Swim stop at Institut', description: 'Half an hour to swim before heading back.', icon: 'swimming' },
 			{ timeLabel: '≈ 1.5 h after departure', label: 'Back at Split Riva', icon: 'sunset' },
 		],
-		overviewHighlights: `This 1.5-hour evening speedboat cruise leaves Split’s Riva and follows the coast from ACI Marina to Kašjuni beach on the Marjan peninsula, with a half-hour stop for a swim, timed to the sunset. Join a small group of up to ${maxGuestsFor(SUNSET_SLUG)} guests, or book the whole boat privately.`,
+		overviewHighlights: `This 1.5-hour evening boat cruise leaves Split’s Riva and follows the coast from ACI Marina to Kašjuni, with a half-hour stop for a swim, timed to the sunset. Join a small group of up to ${maxGuestsFor(SUNSET_SLUG)} guests, or book the whole boat privately.`,
 		meetingPoint: MEETING_POINT,
 		weather: WEATHER_COPY,
 		importantInfo: SHEET_SAFETY,
@@ -582,7 +582,8 @@ export const tours: TourDetail[] = [
 		priceUnit: 'person',
 		additionalFees: [],
 		disclaimers: [DISCLAIMERS[0]],
-		gallery: galleryForDestination('boat'),
+		// The hero is the first photo, the gallery the rest: the hero is shown again as the gallery's first slide.
+		gallery: galleryForDestination('boat').slice(1),
 		image: firstPhotoForDestination('boat') ?? PHOTO.boatSpeed,
 		types: ['group', 'private'],
 		tags: ['sunset', 'swim'],

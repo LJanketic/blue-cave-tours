@@ -262,7 +262,7 @@ async function restore() {
 		// The saved time is the guest's own pick: keep it even if it has closed since.
 		timePicked.value = true;
 		const today = businessDate();
-		if (typeof d.date === 'string' && d.date >= today && isInSeason(d.date) && withinHorizon(d.date, today)) {
+		if (typeof d.date === 'string' && d.date >= today && isInSeason(d.date) && withinHorizon(d.date, today, { start: props.seasonStart, end: props.seasonEnd })) {
 			date.value = d.date;
 			calendar.value?.showSelected();
 		}

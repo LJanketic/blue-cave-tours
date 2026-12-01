@@ -203,12 +203,25 @@ export function privatePickup(id: string, lists: PrivateLists = PRIVATE_LISTS): 
 
 
 /**
- * The departure times a private boat can leave at, every 15 minutes from the
- * earliest (the tour's own departure, or `earliest` when that's before it) to
- * the latest. The tour's own time and the latest are always offered even when
- * they're off the 15-minute grid (07:20 … 08:20, 08:30). With no latest and no
- * earlier start, just the tour's own departure. Empty when a time is malformed
- * or the latest is before the first.
+ * A tour's private departure window (earliest pick-up, latest departure). Time
+ * facts, not prices: read from every tour, sold or not, so a tour that falls
+ * back to a quote request in live mode keeps its window (PR #31 review).
+ */
+export function privateWindow(slug: string): { earliest?: string; latest?: string } {
+	const config = ALL_PRIVATE_TOURS[slug];
+	return { earliest: config?.earliestDeparture, latest: config?.latestDeparture };
+}
+
+/**
+ * The departure times a private boat can leave at: every 15 minutes from the
+ * earliest pick-up (or from the tour's own departure when no earliest is set)
+ * to the latest, plus the tour's own time and the latest when they're off the
+ * grid. The grid runs from the earliest pick-up (07:30, 07:45 …), so a tour
+ * whose own time is earlier (Blue Cave, 07:20) keeps that one time and then
+ * the quarter hours from 07:30 (PR #31 review; whether a private Blue Cave may
+ * still leave at 07:20 is open with Mare). With no latest and no earliest,
+ * just the tour's own departure. Empty when a time is malformed or the latest
+ * is before the tour's own time.
  */
 export function privateDepartureTimes(defaultSlot: string, latest?: string, earliest?: string): string[] {
 	if (!TIME_RE.test(defaultSlot)) return [];
@@ -216,11 +229,9 @@ export function privateDepartureTimes(defaultSlot: string, latest?: string, earl
 	if (latest !== undefined && !TIME_RE.test(latest)) return [];
 	// A latest before the tour's own time is a config error: offer nothing rather than times past it (W2-E review).
 	if (latest !== undefined && latest < defaultSlot) return [];
-	const start = earliest !== undefined && earliest < defaultSlot ? earliest : defaultSlot;
+	const start = earliest ?? defaultSlot;
 	const end = latest ?? defaultSlot;
-	const times = new Set<string>();
+	const times = new Set<string>([defaultSlot, end]);
 	for (let t = toMinutes(start); t <= toMinutes(end); t += PRIVATE_TIME_STEP_MINUTES) times.add(toTime(t));
-	times.add(defaultSlot);
-	times.add(end);
 	return [...times].sort();
 }

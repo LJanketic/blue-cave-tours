@@ -34,14 +34,17 @@ describe('ClickUp 8 Nov 2026: private booking on every tour', () => {
 
 	it('offers each tour its window: from 07:30 (or its own later time) to its latest (Mare, 25 Nov 2026)', () => {
 		const times = (slug: string) => privateDepartureTimes(tour(slug).departures[0].time, PRIVATE_TOURS[slug].latestDeparture, PRIVATE_TOURS[slug].earliestDeparture);
-		expect(times('golden-horn-brac-hvar')[0]).toBe('07:30');
-		expect(times('golden-horn-brac-hvar').at(-1)).toBe('11:00');
-		expect(times('golden-horn-brac-hvar')).toContain('09:00');
-		expect(times('hvar-red-rocks-pakleni').at(-1)).toBe('11:00');
-		expect(times('dubrovnik-one-way').at(-1)).toBe('10:00');
-		expect(times('blue-lagoon-morning').at(-1)).toBe('09:30');
-		expect(times('blue-cave-hvar-5-islands')[0]).toBe('07:20');
-		expect(times('blue-cave-hvar-5-islands').at(-1)).toBe('10:00');
+		// Exact lists, so a wrong step or an extra time in the middle fails (PR #31 review).
+		const grid = (from: string, to: string) => {
+			const out: string[] = [];
+			for (let m = Number(from.slice(0, 2)) * 60 + Number(from.slice(3)); m <= Number(to.slice(0, 2)) * 60 + Number(to.slice(3)); m += 15) out.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+			return out;
+		};
+		expect(times('golden-horn-brac-hvar')).toEqual(grid('07:30', '11:00'));
+		expect(times('hvar-red-rocks-pakleni')).toEqual(grid('07:30', '11:00'));
+		expect(times('dubrovnik-one-way')).toEqual(grid('07:30', '10:00'));
+		expect(times('blue-lagoon-morning')).toEqual(grid('07:30', '09:30'));
+		expect(times('blue-cave-hvar-5-islands')).toEqual(['07:20', ...grid('07:30', '10:00')]);
 		expect(times('blue-lagoon-afternoon')).toEqual(['14:30', '14:45', '15:00']);
 		for (const slug of Object.keys(PRIVATE_TOURS)) if (slug !== 'split-sunset-cruise') expect(times(slug).length, slug).toBeGreaterThan(0);
 	});

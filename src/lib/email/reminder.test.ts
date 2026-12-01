@@ -6,8 +6,19 @@ import { TOUR_FACTS } from '../../data/tour-facts';
 import { bookingReminderEmail } from './reminder';
 import { REMINDER_MAX_ATTEMPTS, REMINDER_SEND_FROM, REMINDERS_DONE, reminderDue, sendDueReminders } from '../bookings/reminders';
 import { createPendingBooking, finalizePaidBooking, type NewBookingInput } from '../bookings/service';
-import { bookings, meta, outbox, resetMemoryStore, type Booking } from '../bookings/store';
+import { bookings, meta as metaStore, outbox, resetMemoryStore, type Booking } from '../bookings/store';
 import { runHourly } from '../hourly';
+
+// The Blobs limiter can't run in tests; this one counts per scope, like the real strict cap.
+const limits = vi.hoisted(() => new Map<string, number>());
+vi.mock('../rate-limit', () => ({
+	reserveGlobalLimit: vi.fn(async (scope: string, options: { max?: number } = {}) => {
+		const used = limits.get(scope) ?? 0;
+		if (used >= (options.max ?? 5)) return { ok: false, reason: 'over' };
+		limits.set(scope, used + 1);
+		return { ok: true, release: async () => {} };
+	}),
+}));
 
 const ORIGIN = 'https://example.test';
 const tour = getTourBySlug('blue-cave-hvar-5-islands') as TourDetail;
@@ -36,7 +47,10 @@ async function paidBooking(overrides: Partial<NewBookingInput> = {}): Promise<Bo
 	return (await bookings().get(created.booking.id)) as Booking;
 }
 
-beforeEach(() => resetMemoryStore());
+beforeEach(() => {
+	resetMemoryStore();
+	limits.clear();
+});
 
 describe('tour facts for the reminder (src/data/tour-facts.ts)', () => {
 	it('match the catalog: departures, bring list and meeting point', () => {
@@ -83,7 +97,7 @@ describe('the day-before reminder email (boards 09f, 09f-b)', () => {
 			],
 		} as unknown as Booking;
 		const email = bookingReminderEmail(booking, ORIGIN);
-		expect(email.text).toContain('Your private day on the water is almost here, Ivan. Your boat is ready and waiting.');
+		expect(email.text).toContain('Your private trip on the water is almost here, Ivan. Your boat is ready and waiting.');
 		expect(email.text).toContain('Pick-up: Zenta Marina, Split');
 		expect(email.text).toContain('Add-ons: Champagne welcome');
 		expect(email.text).toContain('We pick you up at Zenta Marina, Split');
@@ -115,13 +129,27 @@ describe('sending the reminders (hourly, W2-E)', () => {
 		expect(reminderDue({ ...paid, sample: true }, tomorrow)).toBe(false);
 		expect(reminderDue({ ...paid, date: '2027-07-16' }, tomorrow)).toBe(false);
 		expect(reminderDue({ ...paid, reminderSentAt: 'x' }, tomorrow)).toBe(false);
+		// No real seat: paid onto a full departure (staff still to sort it out), or through an outdated deploy (PR #31 review).
+		expect(reminderDue({ ...paid, overbookedAtPayment: '2027-06-01T10:05:00Z' }, tomorrow)).toBe(false);
+		expect(reminderDue({ ...paid, paymentGate: undefined, paymentProvider: 'teya', paidAt: '2027-06-01T10:05:00Z' }, tomorrow)).toBe(false);
 		expect(await sendDueReminders(ORIGIN, at('17:00'))).toBe(1);
+	});
+
+	it('skips a DEMO- payment on production: it holds no seat (PR #31 review)', async () => {
+		vi.stubEnv('CONTEXT', 'production');
+		try {
+			const paid = await paidBooking();
+			expect(reminderDue({ ...paid, paymentRef: 'DEMO-TEYA-1' }, TOUR_DATE)).toBe(false);
+			expect(reminderDue(paid, TOUR_DATE)).toBe(true);
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	it('marks the date done, so later runs that evening skip the scan', async () => {
 		await paidBooking();
 		expect(await sendDueReminders(ORIGIN, at('17:00'))).toBe(1);
-		expect((await meta().get(REMINDERS_DONE))?.value).toBe(TOUR_DATE);
+		expect((await metaStore().get(REMINDERS_DONE))?.value).toBe(TOUR_DATE);
 		// A booking paid later that evening has its fresh confirmation instead.
 		await paidBooking({ email: 'late@example.com' });
 		expect(await sendDueReminders(ORIGIN, at('20:00'))).toBe(0);
@@ -156,6 +184,70 @@ describe('sending the reminders (hourly, W2-E)', () => {
 			const stored = (await bookings().get(booking.id)) as Booking;
 			expect(stored.reminderSentAt).toBeUndefined();
 			expect(stored.reminderAttempts).toBe(REMINDER_MAX_ATTEMPTS);
+		});
+
+		it('stops the run on a refused key or domain (401/403) without using a try, and sends once it is fixed (PR #31 review)', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('{"id":"x"}', { status: 200 })));
+			const booking = await paidBooking();
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"API key is invalid"}', { status: 401 })));
+			await sendDueReminders(ORIGIN, at('17:00'));
+			let stored = (await bookings().get(booking.id)) as Booking;
+			expect(stored.reminderAttempts ?? 0).toBe(0);
+			expect((await metaStore().get(REMINDERS_DONE))?.value).toBeUndefined();
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('{"id":"x"}', { status: 200 })));
+			expect(await sendDueReminders(ORIGIN, at('18:00'))).toBe(1);
+			stored = (await bookings().get(booking.id)) as Booking;
+			expect(stored.reminderSentAt).toBe(at('18:00').toISOString());
+		});
+
+		it('sends a retry with the same Idempotency-Key, so a send that timed out is not delivered twice (PR #31 review)', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('{"id":"x"}', { status: 200 })));
+			await paidBooking();
+			const keys: string[] = [];
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (_url: string, init: RequestInit) => {
+					keys.push(new Headers(init.headers).get('Idempotency-Key') ?? '');
+					throw new Error('The operation was aborted due to timeout');
+				}),
+			);
+			await sendDueReminders(ORIGIN, at('17:00'));
+			await sendDueReminders(ORIGIN, at('18:00'));
+			expect(keys).toHaveLength(2);
+			expect(keys[0]).toMatch(/^reminder-/);
+			expect(keys[1]).toBe(keys[0]);
+		});
+
+		it('never marks a reminder sent that the demo-mode recipient gate held back (PR #31 review)', async () => {
+			const fetchMock = vi.fn(async () => new Response('{"id":"x"}', { status: 200 }));
+			vi.stubGlobal('fetch', fetchMock);
+			const booking = await paidBooking({ email: 'stranger@example.com' });
+			fetchMock.mockClear();
+			expect(await sendDueReminders(ORIGIN, at('17:00'))).toBe(0);
+			expect(fetchMock).not.toHaveBeenCalled();
+			const stored = (await bookings().get(booking.id)) as Booking;
+			expect(stored.reminderSentAt).toBeUndefined();
+			expect(stored.reminderAttempts).toBe(REMINDER_MAX_ATTEMPTS);
+		});
+
+		it('uses at most half the daily email cap (1 of 2), leaving the rest for confirmations, and tries the others next hour (PR #31 review)', async () => {
+			vi.stubEnv('EMAIL_DAILY_CAP', '2');
+			vi.stubEnv('EMAIL_DEMO_ALLOWLIST', 'second@example.com');
+			const fetchMock = vi.fn(async () => new Response('{"id":"x"}', { status: 200 }));
+			vi.stubGlobal('fetch', fetchMock);
+			const first = await paidBooking();
+			const second = await paidBooking({ email: 'second@example.com' });
+			// The confirmations went out earlier in the day: only the reminders count from here.
+			limits.clear();
+			fetchMock.mockClear();
+			expect(await sendDueReminders(ORIGIN, at('17:00'))).toBe(1);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			const stored = await Promise.all([first, second].map(async (b) => (await bookings().get(b.id)) as Booking));
+			const waiting = stored.find((b) => !b.reminderSentAt) as Booking;
+			// Not given up: no try used, the date not marked done.
+			expect(waiting.reminderAttempts ?? 0).toBe(0);
+			expect(waiting.reminderClaimedAt).toBeUndefined();
+			expect((await metaStore().get(REMINDERS_DONE))?.value).toBeUndefined();
 		});
 
 		it('gives up at once on a permanent refusal (an invalid address), so the daily cap is not used up', async () => {

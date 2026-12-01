@@ -39,8 +39,8 @@ export function isInSeason(isoDate: string): boolean {
 
 /**
  * Booking horizon: a season opens for online booking this many months before
- * its first day (SEASON_START). With 12, the 2027 season (1 March to 31
- * October 2027) has been open since 1 March 2026, and the 2028 season opens on
+ * its first day (SEASON_START). With 12, the 2027 season (1 March to 1
+ * November 2027) has been open since 1 March 2026, and the 2028 season opens on
  * 1 March 2027. Prices are by MM-DD, not by year (src/data/prices.ts), so a
  * season opened early sells at today's prices: lower this if next year's
  * prices may change before they're entered.

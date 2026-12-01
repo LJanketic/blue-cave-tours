@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getTourBySlug } from './tours';
+import { getAllTours, getTourBySlug } from './tours';
+import { SEASON_END, SEASON_START } from '../config/season';
 import type { TourDetail } from '../types/tour';
 import { departuresOn, inTourSeason } from './booking';
 import { maxGuestsFor } from '../config/booking';
@@ -9,6 +10,7 @@ import { resetMemoryStore } from './bookings/store';
 import { computeBookingTotal, privateLineItems } from './price';
 import { privateDepartureTimes, tourPrivateLists } from '../config/private';
 import { validateCharterRequest } from './charter';
+import { CHARTER_ROUTES } from '../config/charter';
 import { departuresOn as manifestDepartures } from './admin/manifest';
 import { withinHorizon } from '../config/season';
 
@@ -67,10 +69,12 @@ describe('Split Sunset Cruise', () => {
 
 	it('books a group seat only at that date’s time, inside its season, up to 12 guests', () => {
 		expect(validateBookingInput(tour, group(), NOW)).toBeNull();
-		expect(validateBookingInput(tour, group({ slot: '18:00' }), NOW)).toBe('slot');
+		// 18:00 runs in May and September, not on this July date: the message says the time depends on the date.
+		expect(validateBookingInput(tour, group({ slot: '18:00' }), NOW)).toBe('dated-slot');
+		expect(validateBookingInput(tour, group({ slot: '20:00' }), NOW)).toBe('slot');
 		expect(validateBookingInput(tour, group({ date: '2027-08-05', slot: '18:45' }), NOW)).toBeNull();
-		expect(validateBookingInput(tour, group({ date: '2027-04-20', slot: '18:00' }), NOW)).toBe('season');
-		expect(validateBookingInput(tour, group({ date: '2027-10-01', slot: '18:00' }), NOW)).toBe('season');
+		expect(validateBookingInput(tour, group({ date: '2027-04-20', slot: '18:00' }), NOW)).toBe('tour-season');
+		expect(validateBookingInput(tour, group({ date: '2027-10-01', slot: '18:00' }), NOW)).toBe('tour-season');
 		expect(maxGuestsFor(tour.slug)).toBe(12);
 		expect(validateBookingInput(tour, group({ adults: 12 }), NOW)).toBeNull();
 		expect(validateBookingInput(tour, group({ adults: 12, infants: 1 }), NOW)).toBe('guests');
@@ -90,6 +94,30 @@ describe('Split Sunset Cruise', () => {
 		expect(await capacityError(need(3), NOW)).toBe('full');
 	});
 
+	describe('one boat per departure: a private sunset and the group seats block each other (PR #31 review)', () => {
+		const privately = (overrides: Partial<NewBookingInput> = {}): NewBookingInput => ({ ...group(), kind: 'private', extras: [], pickup: 'riva', ...overrides }) as NewBookingInput;
+		const seats = (adults: number) => ({ kind: 'group' as const, tourSlug: tour.slug, date: '2027-07-10', slot: '19:00', adults, children: 0, infants: 0 });
+		const blueCavePrivate = { kind: 'private' as const, tourSlug: 'blue-cave-hvar-5-islands', date: '2027-07-10', slot: '07:20', adults: 2, children: 0, infants: 0 };
+
+		it('a paid private sunset takes every seat of that departure, and leaves the day tours\' private boat alone', async () => {
+			const created = await createPendingBooking(tour, privately(), NOW);
+			if (!created.ok) throw new Error(created.error);
+			await finalizePaidBooking(created.booking.id, 'teya', 'T-P', 'https://example.test', NOW);
+			expect(await capacityError(seats(1), NOW)).toBe('full');
+			expect(await capacityError(blueCavePrivate, NOW)).toBeNull();
+			// Another date's sunset is untouched.
+			expect(await capacityError({ ...seats(12), date: '2027-07-11' }, NOW)).toBeNull();
+		});
+
+		it('one group seat sold refuses the private sunset for that departure', async () => {
+			const created = await createPendingBooking(tour, group({ adults: 1 }), NOW);
+			if (!created.ok) throw new Error(created.error);
+			await finalizePaidBooking(created.booking.id, 'teya', 'T-G', 'https://example.test', NOW);
+			const refused = await createPendingBooking(tour, privately(), NOW);
+			expect(refused.ok).toBe(false);
+		});
+	});
+
 	it('opens its next season for booking on the same day in the calendar and on the server (12 months before 1 May)', () => {
 		// 15 March 2027: the 2027 cruise season is open; 2028's opens on 1 May 2027.
 		expect(withinHorizon('2027-09-15', '2027-03-15', tour.season)).toBe(true);
@@ -102,11 +130,11 @@ describe('Split Sunset Cruise', () => {
 		expect(manifestDepartures('2027-07-10', [booking])[0].capacity).toBe(12);
 	});
 
-	it('takes up to 12 guests on a sunset charter request', () => {
+	it('is not a charter route: its private boat is sold through its own flow, with its season, time and no extras', () => {
 		const NOW_REQ = new Date('2027-04-01T10:00:00Z');
-		const req = (adults: number) => ({ route: 'split-sunset-cruise', date: '2027-07-10', time: '19:00', durationHours: 2, adults, children: 0, infants: 0, firstName: 'J', lastName: 'S', email: 'j@example.com', phone: '+44 7700 900123', notes: '', honeypot: '', startedAt: NOW_REQ.getTime() - 60_000 });
-		expect(validateCharterRequest(req(12) as never, NOW_REQ)).toBeNull();
-		expect(validateCharterRequest(req(13) as never, NOW_REQ)).toBe('guests');
+		const req = { route: 'split-sunset-cruise', date: '2027-07-10', time: '19:00', durationHours: 2, adults: 2, children: 0, infants: 0, firstName: 'J', lastName: 'S', email: 'j@example.com', phone: '+44 7700 900123', notes: '', honeypot: '', startedAt: NOW_REQ.getTime() - 60_000 };
+		expect(CHARTER_ROUTES.some((route) => route.tourSlug === tour.slug)).toBe(false);
+		expect(validateCharterRequest(req as never, NOW_REQ)).not.toBeNull();
 	});
 
 	it('offers no private times when a latest departure is before the usual one (a config error)', () => {
@@ -122,3 +150,15 @@ describe('Split Sunset Cruise', () => {
 		expect(privateLineItems(tour.slug, '2027-07-10', [], 'riva', tourPrivateLists(tour.slug))).toEqual([{ label: 'Private boat with skipper', unit: 500, qty: 1, amount: 500 }]);
 	});
 });
+
+describe('tour seasons (config check, PR #31 review)', () => {
+	it('lie inside the main season and run forwards, so the calendar never offers a day the server refuses', () => {
+		for (const t of getAllTours().filter((x) => x.season)) {
+			const season = t.season as { start: string; end: string };
+			expect(season.start <= season.end, t.slug).toBe(true);
+			expect(season.start >= SEASON_START, t.slug).toBe(true);
+			expect(season.end <= SEASON_END, t.slug).toBe(true);
+		}
+	});
+});
+

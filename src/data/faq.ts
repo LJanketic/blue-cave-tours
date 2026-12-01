@@ -1,5 +1,6 @@
 import { CANCELLATION_FULL, CANCELLATION_WEATHER } from '../config/cancellation';
 import { MAX_GUESTS } from '../lib/booking';
+import { maxGuestsFor } from '../config/booking';
 import { priceSeasonDates } from '../config/season';
 import { ALL_PRIVATE_LISTS, PRIVATE_TOURS } from '../config/private';
 import { CHILD_MAX_AGE, INFANT_MAX_AGE, PRICE_LIST } from './prices';
@@ -102,12 +103,12 @@ export const FAQ_ITEMS: FaqItem[] = [
 		category: 'booking',
 		question: 'What’s included in the price?',
 		answer:
-			'The boat tour, a professional skipper, fuel, bottled water, snorkelling masks, safety equipment, insurance and VAT. Lunch, restaurant drinks and entrance tickets (such as the Blue Cave ticket) are not included.',
+			'The boat tour, a professional skipper, fuel, bottled water, snorkelling masks, safety equipment, insurance and VAT. Lunch, restaurant drinks and entrance tickets (such as the Blue Cave ticket) are not included. The sunset cruise lists its own on its tour page.',
 	},
 	{
 		category: 'booking',
 		question: 'Do I need to book in advance?',
-		answer: `We recommend it, especially in peak season (${priceSeasonDates('peak')}): each departure takes at most ${MAX_GUESTS} persons.`,
+		answer: `We recommend it, especially in peak season (${priceSeasonDates('peak')}): each departure takes at most ${MAX_GUESTS} persons (${maxGuestsFor('split-sunset-cruise')} on the sunset cruise).`,
 		link: { href: '/tours/', label: 'Browse tours' },
 	},
 	{

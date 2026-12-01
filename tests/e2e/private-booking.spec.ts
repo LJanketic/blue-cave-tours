@@ -208,7 +208,7 @@ test('"Other location" turns the booking into a request for a quote', async ({ p
 test('the server refuses a tampered time, an unknown extra, a pick-up off the list or an ineligible tour, and prices nothing from the client', async ({ request }) => {
 	const post = (overrides: Record<string, unknown>) => request.post('/api/bookings/draft', { data: details(overrides), headers: { Accept: 'application/json', ...ip() } });
 	for (const [overrides, field] of [
-		[{ slot: '07:30' }, 'slot'],
+		[{ slot: '07:35' }, 'slot'],
 		[{ slot: '11:15' }, 'slot'],
 		[{ extras: ['helicopter'] }, 'extras'],
 		[{ extras: ['champagne', 'champagne'] }, 'extras'],

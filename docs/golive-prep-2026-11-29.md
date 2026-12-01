@@ -88,3 +88,32 @@ Ivan's board (claude.ai artifact 1bUXBdz8gq6F7o3T9on2Be, Website page, Emails ro
 | 10 | Privacy promised deletion after 7 days, but pruning was count-based | Copies older than 7 days are pruned as well; wording matches |
 
 Unit tests: 746. A new e2e test checks that today closes with today's own sunset departure.
+
+## 6. PR #31 adversarial review (1 Dec), five independent reviewers
+
+Reviewers: reminder pipeline, Sunset Cruise booking, private windows/season/config, security/data integrity, content/UI/tests. All fixes below are in this PR.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Reminders went to bookings with no real seat (DEMO- payments on production, payments through outdated deploys, bookings paid onto a full departure). With live email, old deploy permalinks could be used to email anyone | `reminderDue` uses `takesSeats` and skips `overbookedAtPayment` |
+| 2 | A reminder held back by the demo-mode recipient gate was marked sent | Only Resend's acceptance (or sending switched off) marks it sent; held back = given up, logged loudly |
+| 3 | A timed-out send or a run killed after sending emailed twice (new Idempotency-Key each try) | Stable key `reminder-<id>-<date>` (`sendEmail` option) |
+| 4 | Reminders shared the 85/day cap with confirmations, and a cap refusal dropped them for good | Reminders use at most half the cap; a cap refusal stops the run without using a try |
+| 5 | A 401/403 (bad key, lapsed domain) gave up on the whole evening | Stops the run, no try used, retried next hour |
+| 6 | Time budget started after the digest and the scan | One 22 s budget from the start of `runHourly`; no send starts with < 8 s left |
+| 7 | A run that lost a claim could mark the date done | Lost claim = unfinished |
+| 8 | A private sunset and 12 group seats could be sold for the same departure; a private sunset also took the day tours' only private boat | `PRIVATE_TAKES_DEPARTURE`: a private sunset takes every seat of its own departure, not the day's private boat |
+| 9 | The `/private-charter/` "Sunset cruise" route ignored the cruise's season, time and "no extras" | Route removed: the sunset private is pay-now (confirmed €500, Riva only) |
+| 10 | Blue Cave private times were 07:20, 07:35, 07:50 … (off the quarter hours) | Quarter hours from the 07:30 earliest pick-up; its own 07:20 stays offered |
+| 11 | In live mode the quote-only tours lost their 07:30–11:00 windows | `privateWindow()` reads windows from every tour, sold or not |
+| 12 | Private emails and the flow said "yours for the day" for a 1.5 h evening trip | "The boat and skipper are yours", "your private trip" |
+| 13 | FAQ: "at most 14 persons" and one inclusions list for every tour | "(12 on the sunset cruise)"; sunset inclusions pointed to its page |
+| 14 | Sunset copy beyond Mare's text (Marjan peninsula, Institute of Oceanography, "speedboat") | Trimmed to her wording: "Swim stop at Institut", "boat cruise" |
+| 15 | Hero photo repeated as the gallery's first slide | Gallery starts at the second photo |
+| 16 | Out-of-season sunset date said "Tours run 1 March to 1 November"; a wrong no-JS time said only "Choose one of the departure times" | New codes `tour-season` and `dated-slot` with their own messages |
+| 17 | Restored sunset draft used the main season's horizon | Flows pass the tour season |
+| 18 | Window test loosened to first/last checks | Exact lists again, plus live-mode and season-config tests |
+
+Still open with Mare (not changed here): may a private Blue Cave leave at 07:20, before the 07:30 earliest pick-up? What does the sunset cruise include (page says crew, fuel, safety equipment), and is "light jacket" right for its bring list? Is the sunset boat separate from the day tours' private boat (assumed yes)?
+
+Gates after the fixes: check 0/0/0, unit 755, e2e 425 passed / 7 skipped (video), a11y pass, build clean.

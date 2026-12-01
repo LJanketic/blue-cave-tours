@@ -47,7 +47,7 @@ export function bookingReminderEmail(booking: Booking, siteOrigin: string): Emai
 		...(privateTrip && extrasLabel(booking) ? ([['Add-ons', extrasLabel(booking)]] as Row[]) : []),
 	];
 	const lede = privateTrip
-		? `Your private day on the water is almost here, ${booking.firstName}. Your boat is ready and waiting.`
+		? `Your private trip on the water is almost here, ${booking.firstName}. Your boat is ready and waiting.`
 		: `Your ${booking.tourTitle} day is almost here, ${booking.firstName}. Here's everything you need.`;
 
 	const subject = `See you tomorrow – ${booking.tourTitle}, ${date}`;

@@ -33,7 +33,7 @@ export const CHARTER_ERRORS = {
 	horizon: 'That date is too far ahead to request online yet. Please choose an earlier date, or email us.',
 	time: `Choose a departure time between ${CHARTER_EARLIEST_TIME} and ${CHARTER_LATEST_TIME}.`,
 	duration: 'Choose how long you want the boat.',
-	guests: `Choose up to ${MAX_GUESTS} persons in total (${maxGuestsFor('split-sunset-cruise')} on the sunset cruise), infants included, with at least one adult.`,
+	guests: `Choose up to ${MAX_GUESTS} persons in total, infants included, with at least one adult.`,
 	name: 'Enter your first name.',
 	'last-name': 'Enter your last name.',
 	email: 'Enter a valid email address.',
@@ -130,7 +130,7 @@ export function validateCharterRequest(input: CharterRequestInput, now: Date = n
 	if (!(CHARTER_DURATIONS as readonly number[]).includes(input.durationHours)) return 'duration';
 	const { adults, children, infants } = input;
 	if (![adults, children, infants].every((n) => Number.isInteger(n) && n >= 0)) return 'guests';
-	// The route's own boat limit (12 on the sunset cruise, src/config/booking.ts).
+	// The route's own boat limit (src/config/booking.ts). The sunset cruise is no charter route: it is sold through its own private flow.
 	const route = routeById(input.route);
 	if (adults < 1 || seatCount({ adults, children, infants }) > (route ? maxGuestsFor(route.tourSlug) : MAX_GUESTS)) return 'guests';
 	if (!input.firstName) return 'name';

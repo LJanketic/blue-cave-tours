@@ -377,7 +377,7 @@ async function restore() {
 		if (res.status !== 200) return;
 		const d = (await res.json()) as Record<string, unknown>;
 		if (d.tourSlug !== props.tourSlug || d.kind !== 'private') return;
-		if (typeof d.date === 'string' && d.date >= businessDate() && isInSeason(d.date) && withinHorizon(d.date, businessDate())) {
+		if (typeof d.date === 'string' && d.date >= businessDate() && isInSeason(d.date) && withinHorizon(d.date, businessDate(), { start: props.seasonStart, end: props.seasonEnd })) {
 			date.value = d.date;
 			calendar.value?.showSelected();
 		}
@@ -418,7 +418,7 @@ onUnmounted(() => clearInterval(clock));
 	<form class="flow" method="post" action="/api/bookings/draft" novalidate @submit.prevent="submit">
 		<section class="flow__card" aria-labelledby="date-heading">
 			<h2 id="date-heading" class="flow__title"><i class="ti ti-calendar" aria-hidden="true"></i> Choose a date</h2>
-			<p class="flow__sub">The boat and skipper are yours for the day.</p>
+			<p class="flow__sub">The boat and skipper are yours.</p>
 			<BookingCalendar
 				ref="calendar"
 				v-model="date"

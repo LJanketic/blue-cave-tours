@@ -36,7 +36,6 @@ describe('charter routes', () => {
 			'Blue Lagoon & Trogir',
 			'Red Rocks & Pakleni',
 			'Split to Dubrovnik',
-			'Sunset cruise',
 			'Your own route',
 		]);
 	});

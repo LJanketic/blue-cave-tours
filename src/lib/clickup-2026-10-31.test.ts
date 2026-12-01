@@ -280,7 +280,10 @@ describe('C5 (server): the "Other pickup location" request each private step sen
 			'website',
 		);
 
-	it.each(GROUP_AND_PRIVATE)('%s: at its catalog departure, filed under that tour', (slug) => {
+	// The sunset cruise has no charter route: it never sends a request (confirmed price, Riva only).
+	const WITH_REQUEST = GROUP_AND_PRIVATE.filter((slug) => slug !== 'split-sunset-cruise');
+
+	it.each(WITH_REQUEST)('%s: at its catalog departure, filed under that tour', (slug) => {
 		const input = request(slug, tour(slug).departures[0]?.time ?? '10:00');
 		expect(validateCharterRequest(input, NOW), slug).toBeNull();
 		expect(charterTourSlug(routeById(input.route)!, input.tourSlug), slug).toBe(slug);
@@ -295,7 +298,7 @@ describe('C5 (server): the "Other pickup location" request each private step sen
 	});
 
 	it('the duration the step sends is one the charter form offers, for every tour with the step', () => {
-		for (const t of tours.filter(offersPrivateFlow)) expect(validateCharterRequest(request(t.slug, t.departures[0]?.time ?? '10:00'), NOW), t.slug).toBeNull();
+		for (const t of tours.filter(offersPrivateFlow).filter((x) => x.slug !== 'split-sunset-cruise')) expect(validateCharterRequest(request(t.slug, t.departures[0]?.time ?? '10:00'), NOW), t.slug).toBeNull();
 	});
 });
 

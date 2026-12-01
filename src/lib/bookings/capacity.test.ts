@@ -74,7 +74,7 @@ describe('capacity defaults (pending the operator, Q15)', () => {
 describe('private boat availability', () => {
 	it('refuses a second private booking on a day whose boat is paid for, and routes the guest to a request', async () => {
 		await paid(privately());
-		expect(await createPendingBooking(tour, privately({ slot: '08:20', firstName: 'Other' }), NOW)).toEqual({ ok: false, error: 'boat' });
+		expect(await createPendingBooking(tour, privately({ slot: '08:30', firstName: 'Other' }), NOW)).toEqual({ ok: false, error: 'boat' });
 		// Another day is free.
 		expect(await createPendingBooking(tour, privately({ date: '2027-07-16' }), NOW)).toMatchObject({ ok: true });
 	});
@@ -100,7 +100,7 @@ describe('private boat availability', () => {
 
 	it('two guests paying for the last boat at once: both are paid, exactly one is flagged, and the admin names it', async () => {
 		const a = await create(privately({ firstName: 'Ana' }));
-		const b = await create(privately({ firstName: 'Bo', slot: '08:20' }));
+		const b = await create(privately({ firstName: 'Bo', slot: '08:30' }));
 		const [paidA, paidB] = await Promise.all([
 			finalizePaidBooking(a.id, 'teya', 'T-A', ORIGIN, NOW),
 			finalizePaidBooking(b.id, 'paypal', 'P-B', ORIGIN, NOW),
@@ -353,7 +353,7 @@ describe('demo data and demo payments hold no seats (B2)', () => {
 		expect(takesSeats(done as Booking)).toBe(false);
 		expect((await readLedger(`boats:${DATE}`))?.claims ?? {}).toEqual({});
 		// The day's boat is still for sale, and a real payment takes it.
-		const real = await paid(privately({ firstName: 'Real', slot: '08:20' }));
+		const real = await paid(privately({ firstName: 'Real', slot: '08:30' }));
 		expect(real.overbookedAtPayment).toBeUndefined();
 		expect(takesSeats(real)).toBe(true);
 		expect(await createPendingBooking(tour, privately({ firstName: 'Third' }), NOW)).toEqual({ ok: false, error: 'boat' });
@@ -387,7 +387,7 @@ describe('demo data and demo payments hold no seats (B2)', () => {
 		vi.stubEnv('CONTEXT', 'production');
 		const demo = await create(privately({ firstName: 'Demo' }));
 		await finalizePaidBooking(demo.id, 'paypal', 'DEMO-PP-BOAT0001', ORIGIN, NOW);
-		const real = await paid(privately({ firstName: 'Real', slot: '08:20' }));
+		const real = await paid(privately({ firstName: 'Real', slot: '08:30' }));
 		expect(real.overbookedAtPayment).toBeUndefined();
 		const all = await bookings().list();
 		expect(overbookingsById(all).size).toBe(0);

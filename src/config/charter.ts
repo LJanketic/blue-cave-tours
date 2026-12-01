@@ -29,7 +29,6 @@ export const CHARTER_ROUTES: readonly CharterRoute[] = [
 	{ id: 'blue-lagoon', label: 'Blue Lagoon & Trogir', tourSlug: 'blue-lagoon-morning', aliases: ['blue-lagoon-morning', 'blue-lagoon-afternoon'], icon: 'swimming' },
 	{ id: 'hvar-red-rocks-pakleni', label: 'Red Rocks & Pakleni', tourSlug: 'hvar-red-rocks-pakleni', icon: 'mountain' },
 	{ id: 'dubrovnik-one-way', label: 'Split to Dubrovnik', tourSlug: 'dubrovnik-one-way', icon: 'building-fortress' },
-	{ id: 'split-sunset-cruise', label: 'Sunset cruise', tourSlug: 'split-sunset-cruise', icon: 'sunset' },
 	{ id: CUSTOM_ROUTE_ID, label: 'Your own route', tourSlug: 'create-perfect-day-private', icon: 'map' },
 ];
 

@@ -44,6 +44,15 @@ export function maxGuestsFor(tourSlug: string): number {
 }
 
 /**
+ * Tours whose private booking is the whole boat of one group departure, not
+ * one of the day's private boats: the sunset cruise leaves at the date's
+ * sunset time on its own departure, so a private sunset and its group seats
+ * must block each other (PR #31 review). It takes every seat of that
+ * departure and leaves the day's private boats alone.
+ */
+export const PRIVATE_TAKES_DEPARTURE: ReadonlySet<string> = new Set(['split-sunset-cruise']);
+
+/**
  * Private boats per day, across all private tours and charter quotes. One is
  * the safe guess: a second private booking that day is refused online and
  * goes to a request instead.
