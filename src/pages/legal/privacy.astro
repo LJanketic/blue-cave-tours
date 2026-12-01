@@ -10,6 +10,7 @@ import LegalLayout from '../../layouts/LegalLayout.astro';
 import { IMPRINT } from '../../config/legal';
 import { SITE_EMAIL, SITE_NAME } from '../../config/site';
 import { RETENTION_DAYS } from '../../lib/bookings/service';
+import { BACKUPS_KEPT } from '../../lib/backup';
 import { BOOKING_COOKIE, BOOKING_COOKIE_MAX_AGE } from '../../lib/bookings/session';
 import { ADMIN_COOKIE, KNOWN_DEVICE_COOKIE, KNOWN_DEVICE_DAYS, SESSION_HOURS } from '../../lib/admin/auth';
 import { DEMO_ACCESS_COOKIE, DEMO_ACCESS_DAYS } from '../../lib/demo-access';
@@ -226,6 +227,11 @@ const COOKIES = [
 			your phone number {RETENTION_DAYS.phone} days after the tour, bookings that were never paid
 			{RETENTION_DAYS.unpaidBooking} days after the tour date, the text of emails we sent you after
 			{RETENTION_DAYS.emailBody} days, and contact form messages after one year.
+		</p>
+		<p>
+			For disaster recovery we make a daily backup copy of the booking system, stored with our hosting provider
+			(Netlify). We keep the copies of the last {BACKUPS_KEPT} days; older copies are deleted automatically when the
+			next backup is made. Data removed from the booking system therefore leaves the backups the same way.
 		</p>
 		<p>After the retention period expires, personal data is securely deleted or anonymized.</p>
 	</section>

@@ -270,15 +270,16 @@ describe('the capacity ledger', () => {
 describe('booking horizon', () => {
 	it(`opens each season ${SEASON_OPENS_MONTHS_AHEAD} months before it starts`, () => {
 		// Today (23 Nov 2026): the whole 2027 season, nothing in 2028.
-		expect(bookableUntil('2026-11-23')).toBe('2027-10-31');
+		expect(bookableUntil('2026-11-23')).toBe('2027-11-01');
 		// Late in a season, the next one is already open.
-		expect(bookableUntil('2026-10-22')).toBe('2027-10-31');
+		expect(bookableUntil('2026-10-22')).toBe('2027-11-01');
 		// The 2028 season opens on 1 March 2027.
-		expect(bookableUntil('2027-02-28')).toBe('2027-10-31');
-		expect(bookableUntil('2027-03-01')).toBe('2028-10-31');
-		expect(bookableUntil('2027-12-31')).toBe('2028-10-31');
+		expect(bookableUntil('2027-02-28')).toBe('2027-11-01');
+		expect(bookableUntil('2027-03-01')).toBe('2028-11-01');
+		expect(bookableUntil('2027-12-31')).toBe('2028-11-01');
 		expect(withinHorizon('2027-10-31', '2026-11-23')).toBe(true);
-		expect(withinHorizon('2027-11-01', '2026-11-23')).toBe(false);
+		expect(withinHorizon('2027-11-01', '2026-11-23')).toBe(true);
+		expect(withinHorizon('2027-11-02', '2026-11-23')).toBe(false);
 	});
 
 	const today = new Date('2026-11-23T10:00:00Z');

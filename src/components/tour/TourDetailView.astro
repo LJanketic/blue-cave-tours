@@ -5,10 +5,11 @@
  * aside, with a mobile action bar that leads to it.
  */
 import type { TourDetail } from '../../types/tour';
-import { contactHrefForTour, groupBookHref, isGroupTour, MAX_GUESTS, PRIVATE_PLANNER_SLUG, privateBookHref } from '../../lib/booking';
+import { contactHrefForTour, groupBookHref, isGroupTour, PRIVATE_PLANNER_SLUG, privateBookHref } from '../../lib/booking';
+import { maxGuestsFor } from '../../config/booking';
 import { charterUrl } from '../../config/routes';
 import { CANCELLATION_CARD, CANCELLATION_CUSTOM_DAY_SHORT, CANCELLATION_PRIVATE_HREF, CANCELLATION_PRIVATE_SHORT } from '../../config/cancellation';
-import { seasonLabel } from '../../config/season';
+import { seasonLabel, seasonRangeLabel } from '../../config/season';
 import { formatEuro, formatFromPrice } from '../../lib/price';
 import { mandatoryFeeLabel } from '../../lib/cards';
 import { meetingPointLines, privateOnlyFromPrice, showsBestseller, tourBreadcrumbs, tourCtas, tourHeadings } from '../../lib/tour-display';
@@ -65,8 +66,13 @@ const asideFeeLine = mandatoryFeeLabel(tour);
 const mandatoryFees = tour.additionalFees.filter((fee) => fee.mandatory);
 // One fixed departure: the page is prerendered, so the script below adds the date in the browser (board 03).
 const fixedTime = tour.departures.length === 1 && /^\d{2}:\d{2}$/.test(tour.departures[0].time) ? tour.departures[0].time : null;
-const nextDeparture =
-	tour.departures.length > 1 ? 'Several departures daily' : (tour.departures[0]?.time ?? 'Time confirmed at booking');
+// The sunset cruise's time moves with the date (Departure.dates): say so instead of listing every time.
+const dated = tour.departures.some((d) => d.dates);
+const nextDeparture = dated
+	? tour.departure
+	: tour.departures.length > 1
+		? 'Several departures daily'
+		: (tour.departures[0]?.time ?? 'Time confirmed at booking');
 const duration = tour.duration.replace(/^Approx\.\s*/, '≈ ');
 const showWhyPrivate = WHY_GO_PRIVATE_TOURS.has(tour.slug);
 const meetingPoint = meetingPointLines(tour);
@@ -88,7 +94,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				<span aria-hidden="true">·</span>
 				<span>
 					<i class={`ti ti-${isGroup ? 'users' : 'crown'}`} aria-hidden="true"></i>
-					{isGroup ? `Small group, max ${MAX_GUESTS} persons` : 'Private experience'}
+					{isGroup ? `Small group, max ${maxGuestsFor(tour.slug)} persons` : 'Private experience'}
 				</span>
 			</p>
 			<section class="tour__section" aria-labelledby="about-heading">
@@ -145,7 +151,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				</ul>
 			</section>
 
-			<section class="tour__section" aria-labelledby="excluded-heading">
+			{(mandatoryFees.length > 0 || tour.notIncluded.length > 0) && <section class="tour__section" aria-labelledby="excluded-heading">
 				<SectionHeader variant="plain" title={headings.notIncluded} id="excluded-heading" />
 				<ul class="tour__list" role="list">
 					{
@@ -166,7 +172,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 						))
 					}
 				</ul>
-			</section>
+			</section>}
 
 			<section class="tour__section" aria-labelledby="know-heading">
 				<SectionHeader variant="plain" title={headings.goodToKnow} id="know-heading" />
@@ -192,7 +198,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 						}
 						{meetingPoint.note && <span class="tour__line tour__line--note">{meetingPoint.note}</span>}
 					</InfoTile>
-					<InfoTile label="Season">{seasonLabel()}</InfoTile>
+					<InfoTile label="Season">{tour.season ? seasonRangeLabel(tour.season.start, tour.season.end) : seasonLabel()}</InfoTile>
 					{
 						tour.additionalFees.length > 0 && (
 							<InfoTile label="Additional fees">

@@ -13,9 +13,11 @@ export function paymentsMode(raw: string | undefined): PaymentsMode {
 	return raw?.trim() === 'live' ? 'live' : 'demo';
 }
 
-// `?.`: import.meta.env is undefined in the hourly function's bundle (built without Vite), which reads this through
-// src/lib/email/send.ts; unset there means demo, so delivery stays limited to the admin and the allowlist.
-export const PAYMENTS_MODE: PaymentsMode = paymentsMode(import.meta.env?.PAYMENTS_MODE);
+// `?.`: import.meta.env is undefined in the scheduled functions' bundles (built without Vite, netlify/functions),
+// which read this through src/lib/email/send.ts. There the runtime variable decides instead, so the day-before
+// reminders reach guests once payments are live (W2-E review). In the browser there's no `process`: demo.
+const runtimeMode = typeof process !== 'undefined' ? process.env?.PAYMENTS_MODE : undefined;
+export const PAYMENTS_MODE: PaymentsMode = paymentsMode(import.meta.env?.PAYMENTS_MODE ?? runtimeMode);
 
 /**
  * True while checkout is the showcase mock (src/pages/booking/pay.astro): no

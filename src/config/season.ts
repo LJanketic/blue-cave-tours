@@ -2,11 +2,13 @@
  * The sailing season (D-15): tours run daily between these dates, inclusive.
  * MM-DD, so the same rule holds every year. Calendar days outside it are disabled,
  * and so are days past the booking horizon (bookableUntil).
- * Operator, Oct 2026: the boats are out of the water from 1 November to the end
- * of February, so group bookings and private requests are closed then.
+ * ClickUp "Kad starta sezona" (Vedro via Mare, 25 Nov 2026): at least one boat
+ * is in the sea from 01.03. to 01.11., so 1 November is the last sailing day
+ * (the operator's 22 Oct note already counted it as low season). The boats are
+ * out of the water from 2 November to the end of February.
  */
 export const SEASON_START = '03-01';
-export const SEASON_END = '10-31';
+export const SEASON_END = '11-01';
 
 /**
  * Low season (operator, Oct 2026): low prices apply to tour dates inside these
@@ -16,7 +18,7 @@ export const SEASON_END = '10-31';
  */
 export const LOW_SEASON: [string, string][] = [
 	['03-01', '05-31'],
-	['09-15', '10-31'],
+	['09-15', '11-01'],
 ];
 
 /** Peak season (operator, Oct 2026): peak prices apply to tour dates inside these MM-DD ranges, inclusive. */
@@ -48,7 +50,7 @@ export const SEASON_OPENS_MONTHS_AHEAD = 12;
 /**
  * The last day that can be booked online, given Split's today (YYYY-MM-DD):
  * the end of the latest season that has opened (SEASON_OPENS_MONTHS_AHEAD).
- * On 23 November 2026 that's 31 October 2027, so 2028 dates are refused.
+ * On 23 November 2026 that's 1 November 2027, so 2028 dates are refused.
  */
 export function bookableUntil(today: string, seasonStart: string = SEASON_START, seasonEnd: string = SEASON_END): string {
 	const [year, month] = today.split('-').map(Number);
@@ -62,8 +64,8 @@ export function bookableUntil(today: string, seasonStart: string = SEASON_START,
 }
 
 /** True when an ISO date is no later than the booking horizon (bookableUntil). */
-export function withinHorizon(isoDate: string, today: string): boolean {
-	return isoDate <= bookableUntil(today);
+export function withinHorizon(isoDate: string, today: string, season: { start: string; end: string } = { start: SEASON_START, end: SEASON_END }): boolean {
+	return isoDate <= bookableUntil(today, season.start, season.end);
 }
 
 /**
@@ -82,20 +84,36 @@ function dayMonth(monthDay: string, short = false): string {
 	return `${day} ${short ? name.slice(0, 3) : name}`;
 }
 
-/** "1 March to 31 October". */
+/** A tour's own season: "1 May to 15 September". */
+export function seasonRangeLabel(start: string, end: string): string {
+	return `${dayMonth(start)} to ${dayMonth(end)}`;
+}
+
+/** When a dated departure runs: "1 May–15 May, 1 Sep–15 Sep". */
+export function datesLabel(ranges: readonly [string, string][]): string {
+	return ranges.map(([from, to]) => `${dayMonth(from, true)}–${dayMonth(to, true)}`).join(', ');
+}
+
+/** "1 March to 1 November". */
 export function seasonLabel(): string {
 	return `${dayMonth(SEASON_START)} to ${dayMonth(SEASON_END)}`;
 }
 
-/** "March to October": the season by month, for short copy such as tour availability. */
+/**
+ * "March to October": the season by month, for short copy such as tour
+ * availability. A season that ends on the 1st (1 November) is named by the
+ * month before, so one extra day doesn't read as a whole extra month; the
+ * exact dates are in seasonLabel().
+ */
 export function seasonMonths(): string {
 	const month = (monthDay: string) => MONTHS[Number(monthDay.slice(0, 2)) - 1];
-	return `${month(SEASON_START)} to ${month(SEASON_END)}`;
+	const endMonth = SEASON_END.endsWith('-01') ? MONTHS[(Number(SEASON_END.slice(0, 2)) + 10) % 12] : month(SEASON_END);
+	return `${month(SEASON_START)} to ${endMonth}`;
 }
 
 /**
- * The price season's dates: "1 March to 31 May and 15 September to 31 October";
- * with `short`, "1 Mar–31 May, 15 Sep–31 Oct".
+ * The price season's dates: "1 March to 31 May and 15 September to 1 November";
+ * with `short`, "1 Mar–31 May, 15 Sep–1 Nov".
  */
 export function priceSeasonDates(season: Season, short = false): string {
 	const ranges = (season === 'low' ? LOW_SEASON : PEAK_SEASON).map(([from, to]) =>

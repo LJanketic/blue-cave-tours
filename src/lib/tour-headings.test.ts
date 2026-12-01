@@ -53,6 +53,13 @@ describe('tourHeadings', () => {
 				notIncluded: "What's not included",
 				goodToKnow: 'Good to know before you go',
 			},
+			'split-sunset-cruise': {
+				about: 'About the Split sunset cruise',
+				itinerary: 'Cruise itinerary — along the Split coast from ACI Marina to Kašjuni',
+				included: "What's included in the tour",
+				notIncluded: "What's not included",
+				goodToKnow: 'Good to know before you go',
+			},
 			'create-perfect-day-private': {
 				about: 'About the Perfect Day at Sea experience',
 				itinerary: 'Your itinerary — from Split to the islands you choose',

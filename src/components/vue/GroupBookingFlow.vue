@@ -9,7 +9,7 @@
  * Without JavaScript the page shows a plain form instead (group.astro).
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { MAX_GUESTS, departureLabel as formatDeparture, guestSummaryFromCounts, parseIsoDate } from '../../lib/booking';
+import { MAX_GUESTS, departureLabel as formatDeparture, departuresOn, guestSummaryFromCounts, parseIsoDate } from '../../lib/booking';
 import { bookingClosed, businessDate, dayClosed } from '../../lib/bookings/dates';
 import { computeBookingTotal, formatEuro, seasonPriceLabel, seasonalPriceSummary, seasonalPrices } from '../../lib/price';
 import { isInSeason, seasonFor, withinHorizon } from '../../config/season';
@@ -41,19 +41,28 @@ const props = defineProps<{
 	 * the guest picks the time, and the booking goes to that tour. Empty for a tour booked on its own.
 	 */
 	timeChoices?: { tourSlug: string; tourTitle: string; time: string; checkIn?: string; label: string; sub: string; icon: string }[];
+	/** Guests per departure on this tour (maxGuestsFor); defaults to MAX_GUESTS. */
+	maxGuests?: number;
 }>();
+
+const maxGuests = computed(() => props.maxGuests ?? MAX_GUESTS);
+/**
+ * A tour whose time moves with the date (the sunset cruise, Departure.dates):
+ * the date decides the departure, so there's no time to pick.
+ */
+const datedTimes = props.departures.some((d) => d.dates);
 
 const choices = computed(() => props.timeChoices ?? []);
 /** The tour the booking is for: this page's, or the time the guest picked. */
 const bookedSlug = ref(props.tourSlug);
 const choice = computed(() => choices.value.find((c) => c.tourSlug === bookedSlug.value) ?? null);
 /** The departures of the tour being booked. */
-const activeDepartures = computed<Departure[]>(() => (choice.value ? [{ time: choice.value.time, checkIn: choice.value.checkIn }] : props.departures));
+const activeDepartures = computed<Departure[]>(() => (choice.value ? [{ time: choice.value.time, checkIn: choice.value.checkIn }] : departuresOn(props.departures, date.value)));
 
 const NOTES_MAX = 500;
 
 const date = ref<string | null>(null);
-const slot = ref(activeDepartures.value[0]?.time ?? '');
+const slot = ref(datedTimes ? '' : (activeDepartures.value[0]?.time ?? ''));
 /**
  * The guest picked the time themselves (a time card), or it came back with
  * their saved booking. Then a closed time stays chosen with a notice, rather
@@ -87,7 +96,11 @@ const calendar = ref<InstanceType<typeof BookingCalendar> | null>(null);
 const now = ref<Date | null>(null);
 let clock: ReturnType<typeof setInterval> | undefined;
 /** Every time the calendar should know about: a day closes only once all of them have. */
-const departureTimes = computed(() => (choices.value.length ? choices.value.map((c) => c.time) : props.departures.map((d) => d.time)));
+/** The times that run on a day: the time cards', or the tour's departures that day (a sunset cruise's move with the date). */
+const timesOn = (day: string | null) => (choices.value.length ? choices.value.map((c) => c.time) : departuresOn(props.departures, day).map((d) => d.time));
+const departureTimes = computed(() => timesOn(date.value));
+/** For the calendar's "is today still open": today's own departures, never another day's (W2-E review). */
+const todayTimes = computed(() => timesOn(now.value ? businessDate(now.value) : props.renderedOn));
 /** Booking has closed for this departure on the chosen date. */
 const isClosed = (time: string) => now.value !== null && date.value !== null && bookingClosed(date.value, time, now.value);
 const dateNotice = ref('');
@@ -111,6 +124,7 @@ const priceSummary = computed(() => (props.prices ? seasonalPriceSummary(props.p
 
 /** The summary is the one place the time shows (handoff B1), and guests need the check-in. */
 const departureLabel = computed(() => {
+	if (datedTimes && !slot.value) return 'Set by your date';
 	const label = formatDeparture(activeDepartures.value, slot.value);
 	return choice.value ? label.replace(choice.value.time, choice.value.label) : label;
 });
@@ -142,7 +156,7 @@ watch(bookedSlug, () => {
 });
 
 const slotOptions = computed(() =>
-	props.departures.map((d) => {
+	activeDepartures.value.map((d) => {
 		const closed = isClosed(d.time);
 		return { value: d.time, label: d.time, sub: closed ? 'Booking closed' : d.checkIn ? `Check-in ${d.checkIn}` : d.label, icon: 'clock', disabled: closed };
 	}),
@@ -156,9 +170,14 @@ const slotOptions = computed(() =>
  * silently could book a time, or a tour, the visitor didn't pick. When every
  * departure that day has closed, the date is dropped (the calendar greys it out).
  */
+// The sunset cruise: the chosen date sets the time.
+watch(date, (day) => {
+	if (datedTimes) slot.value = day ? (departuresOn(props.departures, day)[0]?.time ?? '') : '';
+});
+
 watch([date, now, slot], ([day], [previousDay]) => {
 	if (!day || !now.value) return;
-	if (dayClosed(day, departureTimes.value, now.value)) {
+	if (dayClosed(day, timesOn(day), now.value)) {
 		date.value = null;
 		dateNotice.value = 'Booking for that day has closed. Please choose another date.';
 		return;
@@ -175,6 +194,7 @@ watch([date, now, slot], ([day], [previousDay]) => {
 const missing = computed(() => {
 	const out: string[] = [];
 	if (!date.value) out.push('a date');
+	else if (datedTimes && !slot.value) out.push('a date this tour runs on');
 	else if (isClosed(slot.value)) out.push('a departure that is still open');
 	if (!firstName.value.trim()) out.push('your first name');
 	if (!lastName.value.trim()) out.push('your last name');
@@ -250,7 +270,7 @@ async function restore() {
 		const a = Number(d.adults);
 		const c = Number(d.children) || 0;
 		const i = Number(d.infants) || 0;
-		if (a >= 1 && a + c + i <= MAX_GUESTS) {
+		if (a >= 1 && a + c + i <= maxGuests.value) {
 			adults.value = a;
 			children.value = c;
 			infants.value = i;
@@ -286,7 +306,7 @@ onUnmounted(() => clearInterval(clock));
 				:season-start="seasonStart"
 				:season-end="seasonEnd"
 				:now="now"
-				:departures="departureTimes"
+				:departures="todayTimes"
 			/>
 			<p v-if="fieldErrors.date" class="flow__error" role="alert">{{ fieldErrors.date }}</p>
 			<p class="flow__status" role="status">{{ dateNotice }}</p>
@@ -295,13 +315,14 @@ onUnmounted(() => clearInterval(clock));
 				<ChoiceCards v-if="choices.length > 1" :model-value="bookedSlug" name="tourChoice" @update:model-value="pickTour" legend="Departure time" :options="choiceOptions" />
 				<p v-else-if="departures.length === 0" class="flow__line"><i class="ti ti-clock" aria-hidden="true"></i> Departure time confirmed at booking</p>
 				<!-- One fixed departure: nothing to choose, and the summary shows its time and check-in. -->
+				<p v-else-if="datedTimes" class="flow__line"><i class="ti ti-clock" aria-hidden="true"></i> {{ slot ? `Departure ${slot}, timed to the sunset` : 'The departure time follows the sunset; pick a date to see it' }}</p>
 				<ChoiceCards v-else-if="departures.length > 1" :model-value="slot" name="slot" @update:model-value="pickSlot" legend="Departure time" :options="slotOptions" />
 			</div>
 		</section>
 
 		<section class="flow__card" aria-labelledby="guests-heading">
 			<h2 id="guests-heading" class="flow__title"><i class="ti ti-users" aria-hidden="true"></i> How many guests?</h2>
-			<p class="flow__sub">Up to {{ MAX_GUESTS }} persons per departure, infants included.</p>
+			<p class="flow__sub">Up to {{ maxGuests }} persons per departure, infants included.</p>
 			<GuestSteppers
 				v-model:adults="adults"
 				v-model:children="children"
@@ -309,7 +330,7 @@ onUnmounted(() => clearInterval(clock));
 				:age-bands="ageBands"
 				:adult-price="unitPrice?.adult ?? null"
 				:child-price="unitPrice?.child ?? null"
-				:max="MAX_GUESTS"
+				:max="maxGuests"
 			/>
 			<p v-if="prices" class="flow__season"><i class="ti ti-sun" aria-hidden="true"></i> {{ seasonNote }}</p>
 			<p v-if="fieldErrors.adults" class="flow__error" role="alert">{{ fieldErrors.adults }}</p>

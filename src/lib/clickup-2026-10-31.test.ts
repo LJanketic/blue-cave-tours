@@ -8,7 +8,7 @@ import { tourJsonLd } from './seo';
 import { getTourBySlug } from './tours';
 import { computeBookingTotal, lineItemsFor } from './price';
 import { tourCtas } from './tour-display';
-import { offersPrivateFlow, supportsPrivateBook } from './booking';
+import { departuresOn, offersPrivateFlow, supportsPrivateBook } from './booking';
 import { validatePrivateBookingInput, type PrivateBookingInput } from './bookings/service';
 import { parseCharterRequest, validateCharterRequest } from './charter';
 import { CHARTER_ROUTES, CUSTOM_ROUTE_ID, charterTourSlug, closestDuration, routeById } from '../config/charter';
@@ -28,7 +28,7 @@ const tour = (slug: string) => {
 	return t;
 };
 
-const GROUP_AND_PRIVATE = ['blue-cave-hvar-5-islands', 'golden-horn-brac-hvar', 'hvar-red-rocks-pakleni', 'blue-lagoon-morning', 'blue-lagoon-afternoon', 'dubrovnik-one-way'];
+const GROUP_AND_PRIVATE = ['blue-cave-hvar-5-islands', 'golden-horn-brac-hvar', 'hvar-red-rocks-pakleni', 'blue-lagoon-morning', 'blue-lagoon-afternoon', 'dubrovnik-one-way', 'split-sunset-cruise'];
 // Mare, 8 Nov 2026: all of them pay now at €1,200; a request is only sent for an "Other pickup location".
 
 describe('C1: age bands (operator table: infant 0–3, child 4–11, adult 12+)', () => {
@@ -66,15 +66,16 @@ describe('C1: prices (operator table)', () => {
 		expect(answer).toContain('children up to 11 pay the child price; infants up to 3 travel free');
 		// Every fixed-route private boat is paid on the site at €1,200 (Mare, 8 Nov 2026); the custom day is quoted.
 		expect(answer).toContain(
-			'A private boat is €1,200 on every fixed-route tour, in any season; Create Your Perfect Day is quoted on request.',
+			'A private boat is €1,200 on every fixed-route tour except the Sunset Cruise (€500), in any season; Create Your Perfect Day is quoted on request.',
 		);
+		expect(answer).toContain('Split Sunset Cruise: €35 per person in every season.');
 		expect(answer).not.toContain('Private experiences are quoted on request');
 		// The old prices and ages are gone.
 		for (const old of ['€169', '€65 per adult', '€59', '€69', 'up to 17', 'up to 2 ']) expect(answer).not.toContain(old);
 	});
 
-	it('the cheapest group tour is "From €70"', () => {
-		expect(LOWEST_GROUP_PRICE).toBe(70);
+	it('the cheapest group tour is "From €35" (the Sunset Cruise, 25 Nov 2026)', () => {
+		expect(LOWEST_GROUP_PRICE).toBe(35);
 	});
 
 	it.each([
@@ -169,6 +170,10 @@ describe('C4/C5: tourCtas for every tour in the catalog, with the site links', (
 			primary: { label: 'Plan your experience', href: '/private-charter/?tour=create-perfect-day-private' },
 			secondary: null,
 		},
+		'split-sunset-cruise': {
+			primary: { label: 'Book group tour tickets', href: '/book/split-sunset-cruise/group/' },
+			secondary: { label: 'Private experience', href: '/book/split-sunset-cruise/private/', price: '€500' },
+		},
 	};
 
 	it('the table above covers the whole catalog', () => {
@@ -234,7 +239,8 @@ describe('C5 (server): pay now on every fixed-route private tour', () => {
 
 	it.each(GROUP_AND_PRIVATE)('accepts a private draft of %s at its own departure time', (slug) => {
 		const t = getTourBySlug(slug) as TourDetail;
-		expect(validatePrivateBookingInput(t, { ...base, slot: t.departures[0].time }, NOW), slug).toBeNull();
+		// The departure that runs on that date (the Sunset Cruise's time moves with it).
+		expect(validatePrivateBookingInput(t, { ...base, slot: departuresOn(t.departures, base.date)[0].time }, NOW), slug).toBeNull();
 	});
 
 	it('refuses the custom day, which has no boat price', () => {

@@ -6,6 +6,28 @@ import { privateTour } from '../config/private';
 /** Guests per departure, enforced both client-side (GroupBookingFlow) and here. */
 export const MAX_GUESTS = 14;
 
+/** True when an MM-DD falls inside one of the inclusive ranges. */
+function inRanges(monthDay: string, ranges: readonly [string, string][]): boolean {
+	return ranges.some(([from, to]) => monthDay >= from && monthDay <= to);
+}
+
+/**
+ * The departures that run on a date (YYYY-MM-DD): those without `dates`, and
+ * those whose ranges include it. With no date yet, every departure.
+ */
+export function departuresOn<T extends Departure>(departures: readonly T[], isoDate: string | null | undefined): T[] {
+	if (!isoDate) return [...departures];
+	const monthDay = isoDate.slice(5, 10);
+	return departures.filter((d) => !d.dates || inRanges(monthDay, d.dates));
+}
+
+/** True when the tour sails on that date: inside its own season, when it has one (the site season is checked separately). */
+export function inTourSeason(tour: Pick<TourDetail, 'season'>, isoDate: string): boolean {
+	if (!tour.season) return true;
+	const monthDay = isoDate.slice(5, 10);
+	return monthDay >= tour.season.start && monthDay <= tour.season.end;
+}
+
 /** Group departure (shared boat, per-person price) vs private-only charter. */
 export function isGroupTour(tour: Pick<TourDetail, 'types'>): boolean {
 	return tour.types.includes('group');

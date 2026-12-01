@@ -1,12 +1,29 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tours } from '../data/tour-catalog';
-import { ALL_PRIVATE_LISTS, DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, PRIVATE_EXTRAS, PRIVATE_PICKUPS, PRIVATE_TOURS, privateDepartureTimes, privatePickup, privateTour, sellablePrivateLists, unconfirmedPrivateValues } from './private';
+import { ALL_PRIVATE_LISTS, tourPrivateLists, DEFAULT_PICKUP_ID, OTHER_PICKUP_ID, OTHER_PICKUP_MAX, PRIVATE_EXTRAS, PRIVATE_PICKUPS, PRIVATE_TOURS, privateDepartureTimes, privatePickup, privateTour, sellablePrivateLists, unconfirmedPrivateValues } from './private';
 import { CHARTER_ROUTES } from './charter';
 import { charterUrl } from './routes';
 import { offersPrivateFlow, supportsPrivateBook } from '../lib/booking';
 
 describe('privateDepartureTimes', () => {
+	it('starts at the earliest when it is before the tour time, and keeps the tour time and the latest (Mare, 25 Nov 2026)', () => {
+		expect(privateDepartureTimes('09:00', '11:00', '07:30')).toEqual(['07:30', '07:45', '08:00', '08:15', '08:30', '08:45', '09:00', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00']);
+		// The earliest is after Blue Cave's 07:20, so its own time stays the first.
+		expect(privateDepartureTimes('07:20', '10:00', '07:30')[0]).toBe('07:20');
+		expect(privateDepartureTimes('09:30', '09:30', '07:30')).toEqual(['07:30', '07:45', '08:00', '08:15', '08:30', '08:45', '09:00', '09:15', '09:30']);
+		expect(privateDepartureTimes('09:30', '10:00', '7:30')).toEqual([]);
+	});
+
+	it('uses the operator windows of 25 Nov 2026 for every private tour', () => {
+		const window = (slug: string) => [PRIVATE_TOURS[slug]?.earliestDeparture, PRIVATE_TOURS[slug]?.latestDeparture];
+		expect(window('blue-cave-hvar-5-islands')).toEqual(['07:30', '10:00']);
+		expect(window('golden-horn-brac-hvar')).toEqual(['07:30', '11:00']);
+		expect(window('blue-lagoon-morning')).toEqual(['07:30', '09:30']);
+		expect(window('blue-lagoon-afternoon')).toEqual([undefined, '15:00']);
+		expect(window('dubrovnik-one-way')).toEqual(['07:30', '10:00']);
+	});
+
 	it('is just the tour departure while no latest departure is set', () => {
 		expect(privateDepartureTimes('07:20')).toEqual(['07:20']);
 		expect(privateDepartureTimes('7:20')).toEqual([]);
@@ -47,18 +64,21 @@ describe('PRIVATE_TOURS', () => {
 		}
 	});
 
-	it('sells every fixed-route private tour at €1,200 a boat, up to an 11:00 departure (Mare, 8 Nov 2026)', () => {
+	it('sells every fixed-route private tour at €1,200 a boat (Mare, 8 Nov), in the 25 Nov departure windows', () => {
 		// Mare's "od €1,200" is a floor, not a confirmed price: demo only.
 		const boat = { low: 1200, peak: 1200 };
 		const confirmed = false;
+		const earliestDeparture = '07:30';
 		expect(PRIVATE_TOURS).toEqual({
-			'blue-cave-hvar-5-islands': { boat, latestDeparture: '11:00', confirmed },
-			'golden-horn-brac-hvar': { boat, latestDeparture: '11:00', confirmed },
-			'hvar-red-rocks-pakleni': { boat, latestDeparture: '11:00', confirmed },
-			'blue-lagoon-morning': { boat, latestDeparture: '11:00', confirmed },
-			// Leaves at 14:30, after the 11:00 latest: its usual time only.
-			'blue-lagoon-afternoon': { boat, confirmed },
-			'dubrovnik-one-way': { boat, latestDeparture: '11:00', confirmed },
+			'blue-cave-hvar-5-islands': { boat, earliestDeparture, latestDeparture: '10:00', confirmed },
+			'golden-horn-brac-hvar': { boat, earliestDeparture, latestDeparture: '11:00', confirmed },
+			// Not in the 25 Nov list: Mare's 8 Nov 11:00.
+			'hvar-red-rocks-pakleni': { boat, earliestDeparture, latestDeparture: '11:00', confirmed },
+			'blue-lagoon-morning': { boat, earliestDeparture, latestDeparture: '09:30', confirmed },
+			'blue-lagoon-afternoon': { boat, latestDeparture: '15:00', confirmed },
+			'dubrovnik-one-way': { boat, earliestDeparture, latestDeparture: '10:00', confirmed },
+			// ClickUp "Sunset tura" (Mare, 25 Nov 2026): €500, the Riva only, no extras: an operator price, so confirmed.
+			'split-sunset-cruise': { boat: { low: 500, peak: 500 }, extras: [], pickups: ['riva'], confirmed: true },
 		});
 	});
 
@@ -72,7 +92,7 @@ describe('PRIVATE_TOURS', () => {
 describe('the private booking step', () => {
 	it('is offered on every tour with a fixed private route, and every one of them pays now', () => {
 		const offered = tours.filter(offersPrivateFlow).map((t) => t.slug).sort();
-		expect(offered).toEqual(['blue-cave-hvar-5-islands', 'blue-lagoon-afternoon', 'blue-lagoon-morning', 'dubrovnik-one-way', 'golden-horn-brac-hvar', 'hvar-red-rocks-pakleni']);
+		expect(offered).toEqual(['blue-cave-hvar-5-islands', 'blue-lagoon-afternoon', 'blue-lagoon-morning', 'dubrovnik-one-way', 'golden-horn-brac-hvar', 'hvar-red-rocks-pakleni', 'split-sunset-cruise']);
 		expect(tours.filter(supportsPrivateBook).map((t) => t.slug).sort()).toEqual(offered);
 		// Pay now is a subset of the step.
 		for (const tour of tours.filter(supportsPrivateBook)) expect(offersPrivateFlow(tour), tour.slug).toBe(true);
@@ -147,11 +167,27 @@ describe('placeholder safety', () => {
 		expect(sellablePrivateLists(ALL_PRIVATE_LISTS, 'live').pickups.map((p) => p.id)).toContain(DEFAULT_PICKUP_ID);
 	});
 
-	it('treats the €1,200 boat, champagne and the paid pick-ups as placeholders until the operator confirms them', () => {
+	it('treats the €1,200 boat and champagne as placeholders; the pick-up fees are confirmed (Luka, 6 and 29 Nov 2026)', () => {
 		const open = unconfirmedPrivateValues();
-		expect(open.filter((v) => v.startsWith('boat price:'))).toHaveLength(Object.keys(ALL_PRIVATE_LISTS.tours).length);
+		// Every €1,200 boat; the Sunset Cruise's €500 is the operator's own.
+		expect(open.filter((v) => v.startsWith('boat price:'))).toHaveLength(Object.keys(ALL_PRIVATE_LISTS.tours).length - 1);
+		expect(open).not.toContain('boat price: split-sunset-cruise');
 		expect(open).toContain('extra: Champagne welcome');
-		expect(open.filter((v) => v.startsWith('pick-up:'))).toHaveLength(ALL_PRIVATE_LISTS.pickups.length - 1);
+		expect(open.filter((v) => v.startsWith('pick-up:'))).toEqual([]);
+		// Live mode sells every pick-up point and drops only champagne.
+		const live = sellablePrivateLists(ALL_PRIVATE_LISTS, 'live');
+		expect(live.pickups).toHaveLength(ALL_PRIVATE_LISTS.pickups.length);
+		expect(live.extras.map((x) => x.id)).toEqual(['sup', 'seabob']);
+	});
+
+	it('sells the Sunset Cruise with the Riva pick-up only and no extras (tourPrivateLists)', () => {
+		const own = tourPrivateLists('split-sunset-cruise');
+		expect(own.pickups.map((p) => p.id)).toEqual(['riva']);
+		expect(own.extras).toEqual([]);
+		// Other tours keep every extra and pick-up.
+		expect(tourPrivateLists('blue-cave-hvar-5-islands').pickups).toHaveLength(ALL_PRIVATE_LISTS.pickups.length);
+		// Live: still sold, at €500.
+		expect(privateTour('split-sunset-cruise', sellablePrivateLists(ALL_PRIVATE_LISTS, 'live'))?.boat).toEqual({ low: 500, peak: 500 });
 	});
 
 	it('turns an unconfirmed tour into a quote request when live', () => {

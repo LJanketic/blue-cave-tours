@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isInSeason, LOW_SEASON, PEAK_SEASON, priceSeasonDates, SEASON_END, SEASON_START, seasonFor } from './season';
 
 describe('seasonFor', () => {
-	it('low is 1 March to 31 May and 15 September to 31 October; peak is 1 June to 14 September', () => {
+	it('low is 1 March to 31 May and 15 September to 1 November; peak is 1 June to 14 September', () => {
 		expect(seasonFor('2027-03-01')).toBe('low');
 		expect(seasonFor('2027-05-31')).toBe('low');
 		expect(seasonFor('2027-06-01')).toBe('peak');
@@ -20,9 +20,10 @@ describe('seasonFor', () => {
 });
 
 describe('isInSeason', () => {
-	it('is open 1 March to 31 October; the boats are out of the water 1 November to the end of February', () => {
+	it('is open 1 March to 1 November; the boats are out of the water 2 November to the end of February', () => {
 		expect(isInSeason('2026-10-31')).toBe(true);
-		expect(isInSeason('2026-11-01')).toBe(false);
+		expect(isInSeason('2026-11-01')).toBe(true);
+		expect(isInSeason('2026-11-02')).toBe(false);
 		expect(isInSeason('2026-12-31')).toBe(false);
 		expect(isInSeason('2027-01-01')).toBe(false);
 		expect(isInSeason('2027-02-28')).toBe(false);
@@ -45,8 +46,8 @@ describe('isInSeason', () => {
 
 describe('priceSeasonDates', () => {
 	it('names the dates, long and short', () => {
-		expect(priceSeasonDates('low')).toBe('1 March to 31 May and 15 September to 31 October');
-		expect(priceSeasonDates('low', true)).toBe('1 Mar–31 May, 15 Sep–31 Oct');
+		expect(priceSeasonDates('low')).toBe('1 March to 31 May and 15 September to 1 November');
+		expect(priceSeasonDates('low', true)).toBe('1 Mar–31 May, 15 Sep–1 Nov');
 		expect(priceSeasonDates('peak')).toBe('1 June to 14 September');
 		expect(priceSeasonDates('peak', true)).toBe('1 Jun–14 Sep');
 	});

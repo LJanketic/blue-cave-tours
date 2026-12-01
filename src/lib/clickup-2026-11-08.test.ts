@@ -27,20 +27,23 @@ describe('ClickUp 8 Nov 2026: private booking on every tour', () => {
 		const paid = tours.filter(supportsPrivateBook).map((t) => t.slug).sort();
 		expect(paid).toEqual(Object.keys(PRIVATE_TOURS).sort());
 		expect(paid).not.toContain('create-perfect-day-private');
-		for (const { boat } of Object.values(PRIVATE_TOURS)) expect(boat).toEqual({ low: 1200, peak: 1200 });
-		expect(LOWEST_PRIVATE_PRICE).toBe(1200);
+		// €1,200 everywhere, except the Sunset Cruise's €500 (Mare, 25 Nov 2026).
+		for (const [slug, { boat }] of Object.entries(PRIVATE_TOURS)) expect(boat, slug).toEqual(slug === 'split-sunset-cruise' ? { low: 500, peak: 500 } : { low: 1200, peak: 1200 });
+		expect(LOWEST_PRIVATE_PRICE).toBe(500);
 	});
 
-	it('offers each tour its own departure, then every 15 minutes up to 11:00', () => {
-		const times = (slug: string) => privateDepartureTimes(tour(slug).departures[0].time, PRIVATE_TOURS[slug].latestDeparture);
-		expect(times('golden-horn-brac-hvar')).toEqual(['09:00', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00']);
-		expect(times('hvar-red-rocks-pakleni')[0]).toBe('09:00');
-		expect(times('dubrovnik-one-way')[0]).toBe('08:00');
-		expect(times('blue-lagoon-morning')).toEqual(['09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00']);
-		expect(times('blue-cave-hvar-5-islands').at(-1)).toBe('11:00');
-		// 14:30 is after 11:00: the afternoon boat keeps its own time.
-		expect(times('blue-lagoon-afternoon')).toEqual(['14:30']);
-		for (const slug of Object.keys(PRIVATE_TOURS)) expect(times(slug).length, slug).toBeGreaterThan(0);
+	it('offers each tour its window: from 07:30 (or its own later time) to its latest (Mare, 25 Nov 2026)', () => {
+		const times = (slug: string) => privateDepartureTimes(tour(slug).departures[0].time, PRIVATE_TOURS[slug].latestDeparture, PRIVATE_TOURS[slug].earliestDeparture);
+		expect(times('golden-horn-brac-hvar')[0]).toBe('07:30');
+		expect(times('golden-horn-brac-hvar').at(-1)).toBe('11:00');
+		expect(times('golden-horn-brac-hvar')).toContain('09:00');
+		expect(times('hvar-red-rocks-pakleni').at(-1)).toBe('11:00');
+		expect(times('dubrovnik-one-way').at(-1)).toBe('10:00');
+		expect(times('blue-lagoon-morning').at(-1)).toBe('09:30');
+		expect(times('blue-cave-hvar-5-islands')[0]).toBe('07:20');
+		expect(times('blue-cave-hvar-5-islands').at(-1)).toBe('10:00');
+		expect(times('blue-lagoon-afternoon')).toEqual(['14:30', '14:45', '15:00']);
+		for (const slug of Object.keys(PRIVATE_TOURS)) if (slug !== 'split-sunset-cruise') expect(times(slug).length, slug).toBeGreaterThan(0);
 	});
 
 	it('shows "From €1,200 / boat" on the private-only tours, and nothing extra on the others', () => {

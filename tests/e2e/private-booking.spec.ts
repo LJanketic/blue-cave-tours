@@ -84,14 +84,16 @@ test('every fixed-route tour pays for its private boat now: the CTA shows €1,2
 	}
 });
 
-test('Golden Horn private: departures from 09:00 up to 11:00, €1,200 for the boat, on to the review', async ({ page }) => {
+test('Golden Horn private: departures from 07:30 to 11:00 (Mare, 25 Nov 2026), €1,200 for the boat, on to the review', async ({ page }) => {
 	await page.setExtraHTTPHeaders(ip());
 	await page.goto('/book/golden-horn-brac-hvar/private/');
 	await hydrated(page);
 	await expect(page.getByRole('button', { name: /Send request/ })).toHaveCount(0);
 	await page.locator('.cal__day:not([aria-disabled])').last().click();
 	const time = page.locator('#private-time');
-	await expect(time.locator('option')).toHaveText(['09:00 (usual departure)', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00']);
+	await expect(time.locator('option')).toHaveText(['07:30', '07:45', '08:00', '08:15', '08:30', '08:45', '09:00 (usual departure)', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00']);
+	// The usual time stays the default.
+	await expect(time).toHaveValue('09:00');
 	await time.selectOption('10:30');
 	const summary = page.locator('.summary-card-ui');
 	await expect(summary).toContainText('10:30');
@@ -105,12 +107,13 @@ test('Golden Horn private: departures from 09:00 up to 11:00, €1,200 for the b
 	await expect(page.locator('.review__total')).toContainText('€1,200');
 });
 
-test('Red Rocks (private only) offers 09:00 up to 11:00 instead of a free time, and pays now', async ({ page }) => {
+test('Red Rocks (private only) offers 07:30 to 11:00 instead of a free time, and pays now', async ({ page }) => {
 	await page.goto('/book/hvar-red-rocks-pakleni/private/');
 	await hydrated(page);
 	await page.locator('.cal__day:not([aria-disabled])').last().click();
 	const time = page.locator('#private-time');
-	await expect(time.locator('option').first()).toHaveText('09:00 (usual departure)');
+	await expect(time.locator('option').first()).toHaveText('07:30');
+	await expect(time).toHaveValue('09:00');
 	await expect(time.locator('option').last()).toHaveText('11:00');
 	await expect(page.locator('.summary-card-ui__total')).toContainText('€1,200');
 	await expect(page.getByRole('button', { name: /Review booking/ })).toBeVisible();
@@ -122,9 +125,9 @@ test('book the boat at its usual departure, review, pay: the server prices it', 
 	await hydrated(page);
 	// A future day (the 07:20 boat closes at 07:05 today).
 	await page.locator('.cal__day:not([aria-disabled])').last().click();
-	// The usual time is chosen, and the guest may leave later, up to 11:00 (Mare, 8 Nov 2026). Extras are optional.
+	// The usual time is chosen, and the guest may leave later, up to 10:00 (Mare, 25 Nov 2026). Extras are optional.
 	await expect(page.locator('#private-time')).toHaveValue('07:20');
-	await expect(page.getByText('Leave later if you like, up to 11:00')).toBeVisible();
+	await expect(page.getByText('Leave later if you like, up to 10:00')).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Extras' })).toBeVisible();
 	// Board 05: the pick-up is a dropdown, the Riva chosen and included.
 	await expect(page.locator('#private-pickup')).toHaveValue('riva');
@@ -233,9 +236,9 @@ test.describe('without JavaScript', () => {
 		const form = page.locator('form.no-js');
 		await expect(form).toBeVisible();
 		await form.locator('input[name="date"]').fill(seasonDate());
-		// The usual time is first; later ones up to 11:00 are offered too (Mare, 8 Nov 2026).
+		// The usual time is first; later ones up to 10:00 are offered too (Mare, 25 Nov 2026).
 		await expect(form.locator('select[name="slot"]')).toHaveValue('07:20');
-		await expect(form.locator('select[name="slot"] option').last()).toHaveText('11:00');
+		await expect(form.locator('select[name="slot"] option').last()).toHaveText('10:00');
 		// The extras are offered, unticked: the boat alone is booked.
 		await expect(form.getByRole('checkbox')).toHaveCount(3);
 		await form.locator('input[name="firstName"]').fill('Plain');

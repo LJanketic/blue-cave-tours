@@ -12,6 +12,7 @@ const DEST_COLOR: Record<string, string> = {
 	hvar: '#5a7a8a',
 	pakleni: '#2a8099',
 	vis: '#3a6860',
+	boat: '#1d4f7a',
 };
 
 const DEST_ALTS: Record<string, Record<string, string>> = {
@@ -42,6 +43,11 @@ const DEST_ALTS: Record<string, Record<string, string>> = {
 		'05': 'Pakleni swim stop with limestone shore',
 		'06': 'Anchorage among the Pakleni islands',
 		'07': 'Pakleni islands from the water',
+	},
+	// Not a destination: the company's own speedboat (operator photo shoot, "Materijali Vedran/Brod"), for tours with no place photos yet.
+	boat: {
+		'01': 'The Hello Blue Cave speedboat cruising between pine-covered islands',
+		'02': 'The Hello Blue Cave speedboat at speed along a rocky coast',
 	},
 	vis: {
 		'01': 'Stiniva Cove on Vis — cliffs around a narrow pebble beach',

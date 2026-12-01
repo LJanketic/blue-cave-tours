@@ -131,3 +131,14 @@ describe('Resend limits (W2-D)', () => {
 		expect(emailDailyCap()).toBe(3);
 	});
 });
+
+describe('payment mode in the scheduled functions (W2-E review)', () => {
+	it('falls back to the runtime PAYMENTS_MODE where the build inlined none', async () => {
+		vi.resetModules();
+		vi.stubEnv('PAYMENTS_MODE', 'live');
+		const fresh = await import('../../config/payments');
+		expect(fresh.PAYMENTS_MODE).toBe('live');
+		vi.unstubAllEnvs();
+		vi.resetModules();
+	});
+});

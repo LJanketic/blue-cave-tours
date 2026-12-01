@@ -85,6 +85,7 @@ test('contact: the tour list follows the private route order, custom day last', 
 		'blue-lagoon-afternoon',
 		'hvar-red-rocks-pakleni',
 		'dubrovnik-one-way',
+		'split-sunset-cruise',
 		'create-perfect-day-private',
 	]);
 });

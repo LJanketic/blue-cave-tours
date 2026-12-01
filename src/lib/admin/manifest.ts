@@ -1,7 +1,7 @@
 import { seatCount } from '../booking';
 import { isDeadQuote } from '../bookings/service';
 import { onBoard, paidThroughOutdatedDeploy, takesSeats } from '../bookings/capacity';
-import { PRIVATE_BOATS_PER_DAY, SEATS_PER_DEPARTURE } from '../../config/booking';
+import { maxGuestsFor, PRIVATE_BOATS_PER_DAY } from '../../config/booking';
 import { isCharterQuote, type Booking } from '../bookings/store';
 
 export type Departure = {
@@ -115,8 +115,8 @@ export function departuresOn(date: string, all: Booking[]): Departure[] {
 				tourTitle: booking.tourTitle,
 				slot: booking.slot,
 				private: isPrivate,
-				// Seats sold online per departure, pending the operator (Q15, src/config/booking.ts).
-				capacity: SEATS_PER_DEPARTURE,
+				// Seats sold online per departure (12 on the sunset cruise), pending the operator (Q15, src/config/booking.ts).
+				capacity: maxGuestsFor(booking.tourSlug),
 				seatsTaken: 0,
 				seatsHeld: 0,
 				adults: 0,

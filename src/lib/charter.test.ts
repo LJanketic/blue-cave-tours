@@ -36,6 +36,7 @@ describe('charter routes', () => {
 			'Blue Lagoon & Trogir',
 			'Red Rocks & Pakleni',
 			'Split to Dubrovnik',
+			'Sunset cruise',
 			'Your own route',
 		]);
 	});
@@ -110,7 +111,8 @@ describe('validateCharterRequest', () => {
 		const october = new Date('2026-10-22T09:00:00Z');
 		const at = (date: string) => validateCharterRequest(request({ date, startedAt: october.getTime() - 60_000 }), october);
 		expect(at('2026-10-31')).toBeNull();
-		expect(at('2026-11-01')).toBe('season');
+		expect(at('2026-11-01')).toBeNull();
+		expect(at('2026-11-02')).toBe('season');
 		expect(at('2027-02-15')).toBe('season');
 		expect(at('2027-03-01')).toBeNull();
 	});

@@ -1,5 +1,5 @@
 import { seatCount } from '../booking';
-import { PRIVATE_BOATS_PER_DAY, SEATS_PER_DEPARTURE } from '../../config/booking';
+import { maxGuestsFor, PRIVATE_BOATS_PER_DAY } from '../../config/booking';
 import {
 	bookings,
 	deleteLedger,
@@ -226,7 +226,7 @@ export async function resetCapacityBackfill(): Promise<void> {
 }
 
 function limit(need: Need): number {
-	return need.kind === 'private' ? PRIVATE_BOATS_PER_DAY : SEATS_PER_DEPARTURE;
+	return need.kind === 'private' ? PRIVATE_BOATS_PER_DAY : maxGuestsFor(need.tourSlug);
 }
 
 function fits(need: Need, alreadyTaken: number): boolean {

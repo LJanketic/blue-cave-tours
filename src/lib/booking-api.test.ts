@@ -187,19 +187,19 @@ describe('private experience endpoints', () => {
 		expect((await res.json()).code).toBe('private');
 	});
 
-	// Mare, 8 Nov 2026: every fixed-route private tour pays now, €1,200, from its usual time up to 11:00.
+	// Mare, 8 Nov 2026: every fixed-route private tour pays now, €1,200. Windows: Mare, 25 Nov 2026 (earliest 07:30).
 	it.each([
-		['golden-horn-brac-hvar', '09:00', '11:00'],
-		['blue-lagoon-morning', '09:30', '11:00'],
-		['blue-lagoon-afternoon', '14:30', null],
-		['hvar-red-rocks-pakleni', '09:00', '11:00'],
-		['dubrovnik-one-way', '08:00', '11:00'],
-	])('takes a pay-now private draft of %s at %s and its latest departure, and nothing later', async (tourId, slot, latest) => {
-		for (const time of [slot, latest].filter((t): t is string => t !== null)) {
+		['golden-horn-brac-hvar', '09:00', '11:00', '11:15'],
+		['blue-lagoon-morning', '09:30', '09:30', '09:45'],
+		['blue-lagoon-afternoon', '14:30', '15:00', '15:15'],
+		['hvar-red-rocks-pakleni', '09:00', '11:00', '11:15'],
+		['dubrovnik-one-way', '08:00', '10:00', '10:15'],
+	])('takes a pay-now private draft of %s at %s and its latest departure %s, and nothing later', async (tourId, slot, latest, tooLate) => {
+		for (const time of [slot, latest]) {
 			const res = await call(postDraft, '/api/bookings/draft', privateBody({ tourId, slot: time }), 'application/json', fakeCookies());
 			expect(res.status, `${tourId} ${time}`).toBe(200);
 		}
-		const late = await call(postDraft, '/api/bookings/draft', privateBody({ tourId, slot: latest ? '11:15' : '14:45' }), 'application/json', fakeCookies());
+		const late = await call(postDraft, '/api/bookings/draft', privateBody({ tourId, slot: tooLate }), 'application/json', fakeCookies());
 		expect(late.status).toBe(400);
 		expect((await late.json()).code).toBe('slot');
 	});

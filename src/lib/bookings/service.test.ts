@@ -97,7 +97,8 @@ describe('createPendingBooking', () => {
 		// Booked on 22 Oct 2026, the last open week of that season.
 		const october = new Date('2026-10-22T09:00:00Z');
 		expect(await createPendingBooking(tour, { ...input, date: '2026-10-31' }, october)).toMatchObject({ ok: true });
-		expect(await createPendingBooking(tour, { ...input, date: '2026-11-01' }, october)).toEqual({ ok: false, error: 'season' });
+		expect(await createPendingBooking(tour, { ...input, date: '2026-11-01' }, october)).toMatchObject({ ok: true });
+		expect(await createPendingBooking(tour, { ...input, date: '2026-11-02' }, october)).toEqual({ ok: false, error: 'season' });
 		expect(await createPendingBooking(tour, { ...input, date: '2027-02-15' }, october)).toEqual({ ok: false, error: 'season' });
 		const march = await createPendingBooking(tour, { ...input, date: '2027-03-01' }, october);
 		if (!march.ok) throw new Error(march.error);
@@ -133,14 +134,15 @@ describe('private experience (pay now)', () => {
 		pickups: [{ id: 'riva', label: 'Riva', price: 0, confirmed: true }, { id: 'test-pickup', label: 'Test pick-up', price: 25, confirmed: true }],
 	};
 
-	it('takes the usual departure and 15-minute steps up to 11:00, and only listed extras and pick-ups, as the config stands', () => {
+	it('takes the usual departure and 15-minute steps up to 10:00, and only listed extras and pick-ups, as the config stands', () => {
 		const check = (over: Partial<PrivateBookingInput>) => validatePrivateBookingInput(tour, { ...privateInput, ...over }, NOW);
 		expect(check({})).toBeNull();
-		// 15-minute steps from 07:20 up to the 11:00 latest; off the steps, before 07:20 or after 11:00 is refused.
+		// Blue Cave: 15-minute steps from 07:20 up to the 10:00 latest (Mare, 25 Nov 2026); off the steps, before 07:20 or after 10:00 is refused.
 		expect(check({ slot: '07:35' })).toBeNull();
-		expect(check({ slot: '11:00' })).toBeNull();
+		expect(check({ slot: '10:00' })).toBeNull();
 		expect(check({ slot: '08:30' })).toBe('slot');
-		expect(check({ slot: '11:15' })).toBe('slot');
+		expect(check({ slot: '10:15' })).toBe('slot');
+		expect(check({ slot: '11:00' })).toBe('slot');
 		expect(check({ slot: '07:05' })).toBe('slot');
 		expect(check({ slot: null })).toBe('slot');
 		// Extras and pick-ups from the lists (ClickUp 6 Nov 2026); anything else is refused.
