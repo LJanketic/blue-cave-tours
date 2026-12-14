@@ -103,6 +103,24 @@
 
 	--palette-coral-500: #e05c34;
 
+	/* Compact 2.0 (mobile redesign, Dec 2026): values the board writes inline in its pages. */
+	--palette-blue-50: #f2f7fd; /* selected date */
+	--palette-sea-100: #e8f4f8; /* highlight chips */
+	--palette-sea-600: #0e7c9e;
+	--palette-sea-700: #0d5c78; /* photo hero fallback */
+	--palette-sea-800: #0b4f66; /* 8.06:1 on sea-100 */
+	--palette-slate-50: #f1f4f6; /* round icon buttons on white */
+	--palette-slate-100: #f2f4f6;
+	--palette-slate-150: #e4e8ec;
+	--palette-slate-200: #e3e7ec;
+	--palette-slate-300: #c3cad1;
+	--palette-slate-500: #8b97a3;
+	--palette-slate-600: #6e7b88;
+	--palette-photo-placeholder: #dfe9ee;
+	--palette-purple-200: #d9cceb;
+	--palette-navy-990: #061828; /* full-screen gallery */
+	--palette-green-700: #15803d; /* 5.02:1 on white. Compact 2.0 green, adopted 9 Dec (board colours are the latest) */
+
 	/* ---------- 2. Semantic tokens ---------- */
 
 	/* Text */
@@ -244,6 +262,42 @@
 	--color-overlay-tile: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.55) 100%); /* photo tiles */
 	--color-tile-fallback: linear-gradient(160deg, var(--palette-blue-500) 0%, var(--palette-blue-900) 100%); /* tiles without a photo */
 
+	/* Compact 2.0 (≤ 768 px) */
+	--color-icon-button: var(--palette-slate-50); /* round bar buttons on white */
+	--color-icon-button-on-photo: rgba(255, 255, 255, 0.22);
+	--color-scrim-menu: rgba(6, 24, 40, 0.35); /* [DEVIATE, usability] the board's menu sheet has no scrim; the page behind is inert, so it shows as dimmed */
+	--color-chip-sea-bg: var(--palette-sea-100);
+	--color-chip-sea-text: var(--palette-sea-800);
+	--color-chip-sea-icon: var(--palette-sea-600);
+	--color-season-off: var(--palette-slate-100);
+	--color-season-ok: var(--palette-slate-150);
+	--color-season-good: var(--palette-slate-300);
+	--color-season-best: var(--palette-slate-500);
+	--color-season-peak: var(--palette-slate-600);
+	--color-background-selected: var(--palette-blue-50);
+	--color-border-segment: var(--palette-slate-200);
+	--color-border-private: var(--palette-purple-200); /* Compact 2.0: private is purple (adopted 9 Dec) */
+	--color-background-hero-fallback: var(--palette-sea-700);
+	--color-background-photo-placeholder: var(--palette-photo-placeholder);
+	--color-background-gallery: var(--palette-navy-990);
+	--color-surface-glass-dark: rgba(6, 24, 40, 0.45); /* photo count pills */
+	/* [DEVIATE, a11y] small labels on glass over bright photo tops (WebKit's blur keeps highlights): .45 gave 4.1:1 */
+	--color-surface-glass-label: rgba(6, 24, 40, 0.6);
+	--color-surface-bar-frosted: rgba(255, 255, 255, 0.92); /* sticky bottom bar */
+	--color-surface-badge: rgba(255, 255, 255, 0.94); /* badges on card photos */
+	--color-background-step: var(--palette-sea-100); /* Compact 2.0 number tiles (How it works, About figures) */
+	--color-text-on-image-soft: rgba(255, 255, 255, 0.82);
+	/* [DEVIATE, a11y] darker than the board's 0 → .82 from 38%: the tile text starts ~60% down and must hold 4.5:1
+	   over the lightest pixel (tests/visual/compact-2-photo-contrast.spec.ts), so it is ≥ .7 from 55% down. */
+	--color-overlay-tile-compact: linear-gradient(180deg, rgba(4, 20, 36, 0) 22%, rgba(4, 20, 36, 0.72) 55%, rgba(4, 20, 36, 0.9) 100%);
+	/* [DEVIATE, a11y] tour page photo on phones: the board fades .45 → 0 over 170px; the title block sits
+	   66–160px up, so the scrim holds ≥ .7 to 170px before fading out. */
+	--color-overlay-hero-compact: linear-gradient(0deg, rgba(4, 20, 36, 0.88) 0, rgba(4, 20, 36, 0.72) 170px, rgba(4, 20, 36, 0) 240px);
+	--color-sea-band: linear-gradient(180deg, var(--palette-sea-100) 0, rgba(232, 244, 248, 0) 100%); /* compact page heads */
+	--color-dot-inactive: rgba(255, 255, 255, 0.35); /* gallery dots */
+	--shadow-chip: 0 1px 2px rgba(10, 42, 64, 0.06), 0 3px 8px rgba(10, 42, 64, 0.08); /* Compact 2.0 filter chips */
+	--color-icon-included: var(--palette-green-700); /* Compact 2.0 green for checkmarks. No public seat counts (decided 9 Dec) */
+
 	/* ---------- 3. Type ---------- */
 	/* [DEVIATE, technical] Roboto, Arial before sans-serif: Android and Linux render as today */
 	--font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -304,6 +358,7 @@
 	--radius-btn-sm: 10px;
 	--radius-btn: 11px;
 	--radius-lg: 12px;
+	--radius-tile: 14px; /* Compact 2.0 tiles and gallery thumbs */
 	--radius-xl: 16px;
 	--radius-2xl: 20px;
 	--radius-pill: 999px;
@@ -320,6 +375,8 @@
 	--shadow-bar: 0 -2px 16px rgba(0, 0, 0, 0.06);
 	--shadow-badge: 0 2px 8px rgba(0, 0, 0, 0.12);
 	--shadow-pill: 0 2px 8px rgba(0, 0, 0, 0.15);
+	--shadow-card-raised: 0 2px 6px rgba(10, 42, 64, 0.04), 0 10px 28px rgba(10, 42, 64, 0.08); /* Compact 2.0 booking card */
+	--shadow-bar-raised: 0 -6px 20px rgba(10, 42, 64, 0.06); /* Compact 2.0 sticky bottom bar */
 	--text-shadow-hero: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 24px rgba(0, 0, 0, 0.45);
 	--text-shadow-hero-sub: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 12px rgba(0, 0, 0, 0.4);
 	--text-shadow-title: 0 2px 24px rgba(0, 0, 0, 0.18);
@@ -355,6 +412,7 @@
 	:root {
 		--page-gutter: 16px;
 		--detail-gap: 28px;
+		--site-header-height: 56px; /* Compact 2.0 top bar */
 		--font-size-display-xl: clamp(2.75rem, 12vw, 4rem);
 		--font-size-display-lg: clamp(2.75rem, 12vw, 3.75rem);
 	}

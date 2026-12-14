@@ -19,6 +19,18 @@ const BANNED: [RegExp, string][] = [
 	[/GDPR compliant/i, 'an unbacked compliance claim'],
 ];
 
+/**
+ * Facts the Compact 2.0 boards show that the operator never gave (fact list, 7 Dec 2026). Checked in the built pages
+ * only: source comments name them on purpose (e.g. site.ts notes "the design says 2015").
+ */
+const COMPACT_2_FACTS: [RegExp, string][] = [
+	[/\b2015\b/, 'the board’s founding year (operator: 2016)'],
+	[/\b203 reviews\b/i, 'the board’s review count'],
+	[/\b800\+/, 'the board’s 800+ figure'],
+	[/€\s?2[.,]400\b/, 'the board’s €2,400 price'],
+	[/\b4[.,]200\b/, 'the board’s 4,200 figure'],
+];
+
 const ROOT = path.resolve(__dirname, '../..');
 
 function files(dir: string, test: (file: string) => boolean): string[] {
@@ -42,7 +54,7 @@ describe('content guard', () => {
 	});
 
 	it.skipIf(builtPages.length === 0)('keeps them out of the built pages, with "Best seller" only when backed', () => {
-		const rules: [RegExp, string][] = [...BANNED, ...(BESTSELLER_EVIDENCE ? [] : [[/Best seller/i, 'an unbacked best-seller claim (C-24)'] as [RegExp, string]])];
+		const rules: [RegExp, string][] = [...BANNED, ...COMPACT_2_FACTS, ...(BESTSELLER_EVIDENCE ? [] : [[/Best seller/i, 'an unbacked best-seller claim (C-24)'] as [RegExp, string]])];
 		const hits = builtPages.flatMap((file) => {
 			const text = readFileSync(file, 'utf8');
 			return rules.filter(([pattern]) => pattern.test(text)).map(([, what]) => `${path.relative(ROOT, file)}: ${what}`);

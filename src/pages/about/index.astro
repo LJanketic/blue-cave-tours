@@ -6,7 +6,14 @@ export const prerender = true;
  * Destinations, the stats band, three sections and the photo CTA band.
  * Content from src/data/about.ts; only confirmed stats show, and no guest
  * quotes or press until they're backed (D-5, C-4).
+ *
+ * Phones (≤ 768 px) follow Compact 2.0 (board AboutCompact, Dec 2026): the
+ * title on white, then a rounded photo, the lead, the confirmed figures as
+ * number tiles, the sections with display titles, the history as year pills,
+ * the values as bordered tiles and the pale-blue CTA box. Our copy, not the
+ * board's founder story. Desktop is unchanged.
  */
+import { getImage } from 'astro:assets';
 import { FOUNDING_YEAR, pageTitle } from '../../config/site';
 import { charterUrl } from '../../config/routes';
 import SiteLayout from '../../layouts/SiteLayout.astro';
@@ -31,17 +38,43 @@ const trustItems: TrustItem[] = ABOUT.trustStats
 // band gets its own photo rather than repeating the homepage's lagoon.
 const ctaPhoto = firstPhotoForDestination('pakleni', 6);
 if (!ctaPhoto?.src) throw new Error('About CTA photo missing');
+
+// Phones: the hero's boat photo as a rounded picture under the title; wide screens get a blank and never fetch it.
+const phonePhoto = await getImage({ src: HERO_IMAGE.src, widths: [390, 780, 1170], format: 'webp', quality: 70 });
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const figures = ABOUT.trustStats.filter((stat) => stat.confirmed && stat.figure);
 ---
 
 <SiteLayout
 	title={pageTitle('About us: Split locals running boat tours')}
 	description="Split locals running small-group boat tours and private experiences: Blue Cave, islands, and routes that follow the weather."
 	solidNav={false}
+	compactHero
 	fontPreload
 	footerGap="48px"
 >
 	<main id="main">
-		<PhotoHero image={HERO_IMAGE.src} imagePosition="70% center" eyebrow={`Since ${FOUNDING_YEAR} · Split`} title="About us" lead={ABOUT.headline} />
+		<PhotoHero image={HERO_IMAGE.src} imagePosition="70% center" eyebrow={`Since ${FOUNDING_YEAR} · Split`} title="About us" lead={ABOUT.headline} compact />
+
+		<div class="about__m-intro">
+			<picture class="about__m-photo">
+				<source media="(min-width: 769px)" srcset={BLANK} />
+				<img src={phonePhoto.src} srcset={phonePhoto.srcSet.attribute} sizes="calc(100vw - 32px)" alt={HERO_IMAGE.alt} decoding="async" />
+			</picture>
+			<p class="about__m-lead">{ABOUT.headline}</p>
+			{
+				figures.length > 0 && (
+					<ul class="about__figures" role="list" aria-label="Hello Blue Cave in numbers">
+						{figures.map((stat) => (
+							<li>
+								<span class="about__figure display">{stat.figure}</span>
+								<span class="about__figure-label">{stat.figureLabel}</span>
+							</li>
+						))}
+					</ul>
+				)
+			}
+		</div>
 
 		{/* A single item reads as a stray line, not a band: shown from two. */}
 		{trustItems.length >= 2 && <TrustBand items={trustItems} id="about-stats" label="Hello Blue Cave in numbers" />}
@@ -141,7 +174,134 @@ if (!ctaPhoto?.src) throw new Error('About CTA photo missing');
 			color: var(--color-text-secondary);
 		}
 
+		.about__m-intro {
+			display: none;
+		}
+
+		/* ---------- Compact 2.0, phones (board AboutCompact) ---------- */
 		@media (max-width: 768px) {
+			.about__m-intro {
+				display: block;
+				padding: 0 var(--page-gutter);
+			}
+
+			/* The hero's lead moves under the photo; the stats band becomes the number tiles. */
+			:global(#about-stats) {
+				display: none;
+			}
+
+			.about__m-photo,
+			.about__m-photo img {
+				display: block;
+				width: 100%;
+				height: 240px;
+				border-radius: var(--radius-xl);
+				object-fit: cover;
+				object-position: 60% 50%;
+				background: var(--color-background-photo-placeholder);
+			}
+
+			.about__m-lead {
+				margin: 20px 0 0;
+				font-size: 19px;
+				font-weight: var(--font-weight-medium);
+				line-height: 1.4;
+				letter-spacing: -0.01em;
+				color: var(--color-text-primary);
+			}
+
+			.about__figures {
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				gap: var(--space-2);
+				margin: 20px 0 0;
+				padding: 0;
+				list-style: none;
+			}
+
+			.about__figures li {
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+				padding: 14px 12px;
+				border-radius: 14px;
+				background: var(--color-background-step);
+			}
+
+			.about__figure {
+				font-size: 30px;
+				line-height: 0.9;
+				color: var(--color-text-brand);
+			}
+
+			.about__figure-label {
+				font-size: 12px;
+				line-height: 1.3;
+				color: var(--color-text-secondary);
+			}
+
+			.about {
+				padding-top: var(--space-8);
+			}
+
+			.about__section {
+				margin-bottom: var(--space-8);
+			}
+
+			.about__section :global(.section-head-plain) {
+				margin: 0 0 var(--space-3);
+				padding: 0;
+				border: 0;
+				font-family: var(--font-display);
+				font-size: 20px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				text-transform: uppercase;
+			}
+
+			.about__text {
+				font-size: 15px;
+				line-height: 1.55;
+			}
+
+			/* Values: two columns of bordered tiles with an icon chip (board .ab-ways). */
+			.about__values {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 10px;
+			}
+
+			.about__value {
+				padding: var(--space-4) 14px;
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: var(--radius-xl);
+				background: var(--color-background-primary);
+			}
+
+			.about__value .ti {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 34px;
+				height: 34px;
+				border-radius: 10px;
+				background: var(--color-background-step);
+				color: var(--color-text-brand);
+			}
+
+			.about__value h3 {
+				margin: var(--space-3) 0 4px;
+				font-size: 15px;
+				font-weight: var(--font-weight-semibold);
+				line-height: 1.25;
+			}
+
+			.about__value p {
+				font-size: var(--font-size-xs);
+				line-height: 1.45;
+			}
+		}
+
+		@media (max-width: 360px) {
 			.about__values {
 				grid-template-columns: minmax(0, 1fr);
 			}

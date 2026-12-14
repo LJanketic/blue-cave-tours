@@ -1,0 +1,125 @@
+---
+/**
+ * Compact 2.0 destination tile (board .dc-card): photo first, the text on the
+ * photo, a tour-count pill at the top right. The whole tile is one link.
+ */
+import type { CardPhoto } from '../../lib/cards';
+import { cardPhotoSrc } from '../../lib/cards';
+
+type Props = {
+	href: string;
+	name: string;
+	/** Small caps line above the name, e.g. the island. */
+	sub?: string;
+	/** One short line under the name. */
+	line?: string;
+	tourCount: number;
+	photo: CardPhoto | null;
+	headingLevel?: 2 | 3;
+};
+
+const { href, name, sub, line, tourCount, photo, headingLevel = 3 } = Astro.props;
+const Heading = `h${headingLevel}` as 'h2' | 'h3';
+---
+
+<a class="dt-compact" href={href}>
+	{photo && <img class="dt-compact__bg" src={cardPhotoSrc(photo)} srcset={photo.srcset} sizes="(max-width: 768px) 50vw, 240px" alt="" loading="lazy" decoding="async" />}
+	<span class="dt-compact__count">{tourCount} {tourCount === 1 ? 'tour' : 'tours'}</span>
+	<span class="dt-compact__txt">
+		{sub && <span class="dt-compact__sub">{sub}</span>}
+		<Heading class="dt-compact__name">{name}</Heading>
+		{line && <span class="dt-compact__line">{line}</span>}
+	</span>
+</a>
+
+<style>
+	@layer components {
+		.dt-compact {
+			position: relative;
+			isolation: isolate;
+			display: flex;
+			flex-direction: column;
+			justify-content: flex-end;
+			aspect-ratio: 4 / 5;
+			padding: var(--space-3);
+			overflow: hidden;
+			border-radius: var(--radius-xl);
+			background: var(--color-tile-fallback);
+			color: var(--color-text-on-image);
+			text-decoration: none;
+		}
+
+		.dt-compact::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			z-index: -1;
+			background: var(--color-overlay-tile-compact);
+		}
+
+		.dt-compact__bg {
+			position: absolute;
+			inset: 0;
+			z-index: -2;
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			transition: transform 0.4s ease;
+		}
+
+		.dt-compact:active .dt-compact__bg {
+			transform: scale(1.04);
+		}
+
+		.dt-compact__count {
+			position: absolute;
+			top: 10px;
+			right: 10px;
+			padding: 4px 9px;
+			border-radius: var(--radius-pill);
+			background: var(--color-surface-glass-label);
+			-webkit-backdrop-filter: blur(6px);
+			backdrop-filter: blur(6px);
+			font-size: 11px;
+			font-weight: var(--font-weight-semibold);
+			line-height: 1.2;
+			white-space: nowrap;
+		}
+
+		.dt-compact__txt {
+			display: flex;
+			flex-direction: column;
+			min-width: 0;
+		}
+
+		.dt-compact__sub {
+			margin: 0 0 3px;
+			font-size: 10px;
+			font-weight: var(--font-weight-semibold);
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			color: var(--color-text-on-image-soft);
+		}
+
+		.dt-compact__name {
+			margin: 0;
+			font-family: var(--font-sans);
+			font-size: var(--font-size-base);
+			font-weight: var(--font-weight-semibold);
+			line-height: 1.2;
+			color: var(--color-text-on-image);
+		}
+
+		.dt-compact__line {
+			margin-top: 2px;
+			font-size: 12px;
+			color: var(--color-text-on-image-soft);
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.dt-compact__bg {
+				transition: none;
+			}
+		}
+	}
+</style>

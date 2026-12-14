@@ -1,0 +1,208 @@
+---
+/**
+ * Compact 2.0 tour hero, phones only (board TourCompactD .ct-hero): the
+ * photos edge to edge in a swipe strip, the tour's name on the photo, a
+ * "1 / N" count, and slow waves melting into the white page. CSS only,
+ * apart from the count, which follows the swipe. Hidden above 768 px; the
+ * first photo isn't downloaded there (a blank <source> for wide screens).
+ *
+ * The name here is visual only (aria-hidden); the page's real h1 stays in the
+ * main column for screen readers and search.
+ */
+import type { GalleryViewPhoto } from '../../data/tour-photos';
+import SeaWaves from '../ui/SeaWaves.astro';
+
+type Props = { photos: GalleryViewPhoto[]; eyebrow?: string; title: string };
+
+const { photos, eyebrow, title } = Astro.props;
+const real = photos.filter((photo) => photo.src);
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+---
+
+<div class="tour-hero-c" data-phone-hero>
+	<div class="tour-hero-c__track" data-hero-track tabindex={real.length > 1 ? 0 : undefined} aria-label={real.length > 1 ? 'Tour photos, swipe for more' : undefined} role={real.length > 1 ? 'region' : undefined}>
+		{
+			real.length > 0 ? (
+				real.map((photo, index) =>
+					index === 0 ? (
+						<picture class="tour-hero-c__slide">
+							<source media="(min-width: 769px)" srcset={BLANK} />
+							<img src={photo.src} srcset={photo.srcset} sizes="100vw" alt={photo.alt} fetchpriority="high" decoding="async" />
+						</picture>
+					) : (
+						<img class="tour-hero-c__slide" src={photo.src} srcset={photo.srcset} sizes="100vw" alt={photo.alt} loading="lazy" decoding="async" />
+					),
+				)
+			) : (
+				<span class="tour-hero-c__slide tour-hero-c__slide--empty" aria-hidden="true">
+					<i class="ti ti-sailboat" />
+				</span>
+			)
+		}
+	</div>
+	{
+		real.length > 1 && (
+			<span class="tour-hero-c__count" aria-hidden="true">
+				<i class="ti ti-photo" />
+				<span data-hero-pos>1</span> / {real.length}
+			</span>
+		)
+	}
+	<div class="tour-hero-c__title" aria-hidden="true">
+		{eyebrow && <p class="tour-hero-c__eyebrow">{eyebrow}</p>}
+		<p class="tour-hero-c__name display">{title}</p>
+	</div>
+	<SeaWaves />
+</div>
+
+<style>
+	@layer components {
+		.tour-hero-c {
+			display: none;
+		}
+
+		@media (max-width: 768px) {
+			.tour-hero-c {
+				position: relative;
+				display: block;
+				height: 320px;
+				/* Under the sticky bar, which floats over the photo here. */
+				margin: calc(-1 * var(--site-header-height)) calc(-1 * var(--page-gutter)) 0;
+				overflow: hidden;
+				background: var(--color-background-hero-fallback);
+			}
+
+			/* Top fade for the bar's icons, bottom fade for the title. */
+			.tour-hero-c::before,
+			.tour-hero-c::after {
+				content: '';
+				position: absolute;
+				left: 0;
+				right: 0;
+				z-index: 1;
+				pointer-events: none;
+			}
+
+			.tour-hero-c::before {
+				top: 0;
+				height: 110px;
+				background: linear-gradient(180deg, var(--color-surface-glass-dark), transparent);
+			}
+
+			.tour-hero-c::after {
+				bottom: 0;
+				height: 240px;
+				background: var(--color-overlay-hero-compact);
+			}
+
+			.tour-hero-c__track {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				overflow-x: auto;
+				overflow-y: hidden;
+				overscroll-behavior-x: contain;
+				scroll-snap-type: x mandatory;
+				scrollbar-width: none;
+			}
+
+			.tour-hero-c__track::-webkit-scrollbar {
+				display: none;
+			}
+
+			.tour-hero-c__slide,
+			.tour-hero-c__slide img {
+				display: block;
+				flex: 0 0 100%;
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+				object-position: 50% 92%;
+				scroll-snap-align: center;
+				scroll-snap-stop: always;
+			}
+
+			.tour-hero-c__slide--empty {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				font-size: 52px;
+				color: var(--color-text-on-image-soft);
+			}
+
+			.tour-hero-c__count {
+				position: absolute;
+				right: var(--page-gutter);
+				bottom: 64px;
+				z-index: 4;
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				height: 28px;
+				padding: 0 10px;
+				border-radius: var(--radius-pill);
+				background: var(--color-surface-glass-label);
+				-webkit-backdrop-filter: blur(8px);
+				backdrop-filter: blur(8px);
+				color: var(--color-text-on-image);
+				font-size: 12px;
+				font-weight: var(--font-weight-semibold);
+				pointer-events: none;
+			}
+
+			.tour-hero-c__count .ti {
+				font-size: 14px;
+			}
+
+			.tour-hero-c__title {
+				position: absolute;
+				left: var(--page-gutter);
+				right: 96px;
+				bottom: 66px;
+				z-index: 4;
+				pointer-events: none;
+			}
+
+			.tour-hero-c__eyebrow {
+				margin: 0 0 6px;
+				font-size: 11px;
+				font-weight: var(--font-weight-semibold);
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: var(--color-text-on-image-eyebrow);
+				text-shadow: var(--text-shadow-hero-sub);
+			}
+
+			.tour-hero-c__name {
+				margin: 0;
+				font-size: 32px;
+				line-height: 0.92;
+				color: var(--color-text-on-image);
+				text-shadow: var(--text-shadow-hero);
+			}
+
+		}
+
+	}
+</style>
+
+<script>
+	// The "1 / N" count follows the swipe.
+	for (const track of document.querySelectorAll<HTMLElement>('[data-hero-track]')) {
+		const pos = track.parentElement?.querySelector<HTMLElement>('[data-hero-pos]');
+		if (!pos) continue;
+		let ticking = false;
+		track.addEventListener(
+			'scroll',
+			() => {
+				if (ticking) return;
+				ticking = true;
+				requestAnimationFrame(() => {
+					pos.textContent = String(Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + 1);
+					ticking = false;
+				});
+			},
+			{ passive: true },
+		);
+	}
+</script>

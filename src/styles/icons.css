@@ -4,6 +4,7 @@
 .ti-alert-circle:before{content:"\ea05"}
 .ti-alert-triangle:before{content:"\ea06"}
 .ti-anchor:before{content:"\eb76"}
+.ti-arrow-down:before{content:"\ea16"}
 .ti-arrow-right:before{content:"\ea1f"}
 .ti-arrow-up-right:before{content:"\ea24"}
 .ti-arrows-sort:before{content:"\eb5a"}
@@ -74,6 +75,7 @@
 .ti-settings:before{content:"\eb20"}
 .ti-share:before{content:"\eb21"}
 .ti-shield-check:before{content:"\eb22"}
+.ti-speedboat:before{content:"\ed93"}
 .ti-star:before{content:"\eb2e"}
 .ti-sun:before{content:"\eb30"}
 .ti-sunset:before{content:"\ec31"}

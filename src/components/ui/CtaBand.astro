@@ -139,6 +139,89 @@ const photo = variant === 'photo';
 				max-width: 320px;
 				margin-inline: auto;
 			}
+
+			/* Compact 2.0 (boards AboutCompact / FaqsCompact .dc-cta): both variants become one pale-blue
+			   box on phones, no photo; the first action is the orange button, the second a white one beside it. */
+			.cta-band-ui {
+				padding: var(--space-6) var(--space-4);
+				border-radius: var(--radius-xl);
+				background: var(--color-background-info);
+				color: var(--color-text-primary);
+			}
+
+			.cta-band--photo::before,
+			.cta-band__picture,
+			.cta-band__img {
+				display: none;
+			}
+
+			.cta-band-ui .cta-band__heading {
+				margin: 0;
+				font-family: var(--font-display);
+				font-size: 20px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				letter-spacing: 0;
+				text-transform: uppercase;
+				text-shadow: none;
+			}
+
+			.cta-band-ui .cta-band__text {
+				max-width: none;
+				margin: var(--space-2) 0 var(--space-4);
+				font-size: var(--font-size-sm);
+				color: var(--color-text-secondary);
+			}
+
+			.cta-band-ui .cta-band__actions,
+			.cta-band--photo .cta-band__actions {
+				flex-direction: row;
+				flex-wrap: nowrap;
+				align-items: stretch;
+				max-width: none;
+			}
+
+			.cta-band__actions > :global(.button) {
+				flex: 1 1 0;
+				justify-content: center;
+				min-width: 0;
+				min-height: 48px;
+				padding-inline: var(--space-3);
+				border-radius: var(--radius-lg);
+				font-size: 15px;
+				font-weight: var(--font-weight-semibold);
+				white-space: normal;
+				text-align: center;
+			}
+
+			@media (max-width: 360px) {
+				.cta-band-ui .cta-band__actions,
+				.cta-band--photo .cta-band__actions {
+					flex-direction: column;
+				}
+
+				.cta-band__actions > :global(.button) {
+					flex: 0 0 auto;
+				}
+			}
+
+			.cta-band__actions > :global(.button:first-child) {
+				order: 0;
+				border: 0;
+				background: var(--color-cta-on-image);
+				color: var(--color-text-on-image);
+				box-shadow: none;
+			}
+
+			.cta-band__actions > :global(.button:not(:first-child)) {
+				order: 1;
+				border: 1px solid var(--color-border-tertiary);
+				background: var(--color-background-primary);
+				color: var(--color-text-primary);
+				box-shadow: none;
+				backdrop-filter: none;
+				-webkit-backdrop-filter: none;
+			}
 		}
 	}
 </style>

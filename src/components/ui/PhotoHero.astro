@@ -1,6 +1,6 @@
 ---
 import type { ImageMetadata } from 'astro';
-import { Picture } from 'astro:assets';
+import { Picture, getImage } from 'astro:assets';
 
 type Props = {
 	image: ImageMetadata;
@@ -10,9 +10,22 @@ type Props = {
 	eyebrowIcon?: string;
 	title: string;
 	lead: string;
+	/**
+	 * Compact 2.0 on phones (≤ 768 px): no photo, the title on white with a
+	 * faint sea band; the lead and the slot (chips) are hidden there, so the
+	 * page shows its own chip row. Phones don't download the photo. Desktop is
+	 * unchanged.
+	 */
+	compact?: boolean;
 };
 
-const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead } = Astro.props;
+const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead, compact = false } = Astro.props;
+
+// Compact: phones get a 1×1 transparent GIF instead of the photo, so the hidden hero costs nothing there.
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const compactImage = compact
+	? await getImage({ src: image, widths: [640, 800, 1024, 1280, 1600, 1920], format: 'webp', quality: 70 })
+	: null;
 ---
 
 <!--
@@ -20,7 +33,25 @@ const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead } = A
 	overlay header. The photo is decorative (alt=""); the default slot holds
 	the filter chips.
 -->
-<section class="photo-hero">
+<section class:list={['photo-hero', compact && 'photo-hero--compact']}>
+	{
+		compactImage ? (
+			<picture class="photo-hero__picture">
+				<source media="(max-width: 768px)" srcset={BLANK} />
+				<img
+					src={compactImage.src}
+					srcset={compactImage.srcSet.attribute}
+					sizes="100vw"
+					alt=""
+					width={image.width}
+					height={image.height}
+					fetchpriority="high"
+					decoding="async"
+					class="photo-hero__img"
+					style={`object-position: ${imagePosition}`}
+				/>
+			</picture>
+		) : (
 	<Picture
 		src={image}
 		alt=""
@@ -34,6 +65,8 @@ const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead } = A
 		style={`object-position: ${imagePosition}`}
 		pictureAttributes={{ class: 'photo-hero__picture' }}
 	/>
+		)
+	}
 	<div class="photo-hero__inner">
 		<p class="photo-hero__eyebrow">
 			{eyebrowIcon && <i class={`ti ti-${eyebrowIcon}`} aria-hidden="true" />}
@@ -41,7 +74,7 @@ const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead } = A
 		</p>
 		<h1 class="photo-hero__title display">{title}</h1>
 		<p class="photo-hero__lead">{lead}</p>
-		<slot />
+		<div class="photo-hero__slot"><slot /></div>
 	</div>
 </section>
 
@@ -111,6 +144,10 @@ const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead } = A
 			text-shadow: var(--text-shadow-title);
 		}
 
+		.photo-hero__slot {
+			width: 100%;
+		}
+
 		.photo-hero__lead {
 			max-width: 440px;
 			margin: 0 0 22px;
@@ -139,6 +176,42 @@ const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead } = A
 			.photo-hero__inner {
 				padding-top: calc(var(--site-header-height) + var(--space-6));
 				padding-bottom: var(--space-7);
+			}
+		}
+		/* Compact 2.0, phones (board DestinationsCompactD .dd5-head + .dn-sea-only). */
+		@media (max-width: 768px) {
+			.photo-hero--compact {
+				height: auto;
+				background: var(--color-sea-band);
+				color: var(--color-text-primary);
+			}
+
+			.photo-hero--compact::after,
+			.photo-hero--compact .photo-hero__picture,
+			.photo-hero--compact .photo-hero__lead,
+			.photo-hero--compact .photo-hero__slot {
+				display: none;
+			}
+
+			.photo-hero--compact .photo-hero__inner {
+				height: auto;
+				padding: calc(var(--site-header-height) + 6px) var(--page-gutter) var(--space-3);
+			}
+
+			.photo-hero--compact .photo-hero__eyebrow {
+				margin: 0 0 6px;
+				font-size: 11px;
+				letter-spacing: 0.14em;
+				color: var(--color-text-brand);
+			}
+
+			.photo-hero--compact .photo-hero__title {
+				margin: 0;
+				font-size: 34px;
+				line-height: 0.95;
+				letter-spacing: 0;
+				text-shadow: none;
+				color: var(--color-text-primary);
 			}
 		}
 	}

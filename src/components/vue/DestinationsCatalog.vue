@@ -9,6 +9,11 @@ import type { DestinationCardDTO } from '../../lib/cards';
 import { DESTINATION_FILTERS, destinationsState } from '../../lib/destinations-catalog-state';
 import DestinationCard from './DestinationCard.vue';
 import EmptyState from '../ui/EmptyState.vue';
+import { cardPhotoSrc } from '../../lib/cards';
+
+/** Compact 2.0 card text: "Blue Cave (Biševo)" → "Blue Cave"; the region after "·". */
+const shortName = (name: string) => name.split('(')[0].trim();
+const regionTail = (region: string) => region.split('·').pop()?.trim() ?? region;
 
 const props = defineProps<{ destinations: DestinationCardDTO[] }>();
 
@@ -27,6 +32,32 @@ const label = computed(() => DESTINATION_FILTERS.find((f) => f.id === category.v
 		<ul v-if="shown.length" class="dest-results__grid" role="list">
 			<li v-for="destination in shown" :key="destination.slug">
 				<DestinationCard :destination="destination" />
+			</li>
+		</ul>
+		<!-- Compact 2.0, phones only (board DestinationsCompactD): quiet cards, photo · place · name · boat time · tours. -->
+		<ul v-if="shown.length" class="dest-results__compact" role="list">
+			<li v-for="destination in shown" :key="destination.slug">
+				<a class="dq" :href="`/destinations/${destination.slug}/`">
+					<span class="dq__img">
+						<img
+							v-if="destination.photo"
+							:src="cardPhotoSrc(destination.photo)"
+							:srcset="destination.photo.srcset"
+							sizes="50vw"
+							alt=""
+							loading="lazy"
+							decoding="async"
+						/>
+						<i v-else class="ti ti-map-pin" aria-hidden="true"></i>
+					</span>
+					<span class="dq__sub">{{ regionTail(destination.region) }}</span>
+					<h3 class="dq__name">{{ shortName(destination.name) }}</h3>
+					<span v-if="destination.travelTime" class="dq__time">
+						<i class="ti ti-speedboat" aria-hidden="true"></i>
+						<span class="sr-only">Boat time from Split: </span>{{ destination.travelTime }}
+					</span>
+					<span class="dq__count">{{ destination.tourCount }} {{ destination.tourCount === 1 ? 'tour' : 'tours' }} ›</span>
+				</a>
 			</li>
 		</ul>
 		<EmptyState v-else icon="compass-off" text="No destinations match this filter." class="dest-results__empty" />
@@ -67,6 +98,10 @@ const label = computed(() => DESTINATION_FILTERS.find((f) => f.id === category.v
 		flex: 1;
 	}
 
+	.dest-results__compact {
+		display: none;
+	}
+
 	.dest-results__empty {
 		padding: 2.5rem;
 	}
@@ -81,6 +116,91 @@ const label = computed(() => DESTINATION_FILTERS.find((f) => f.id === category.v
 		.dest-results__grid {
 			grid-template-columns: 1fr;
 			gap: 14px;
+		}
+	}
+
+	/* Compact 2.0, phones: two columns of quiet cards (board DestinationsCompactD, variant D). */
+	@media (max-width: 768px) {
+		.dest-results {
+			padding-top: var(--space-4);
+		}
+
+		.dest-results__grid {
+			display: none;
+		}
+
+		.dest-results__compact {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 20px var(--space-3);
+			margin: 0 0 var(--space-6);
+			padding: 0;
+			list-style: none;
+		}
+
+		.dq {
+			display: flex;
+			flex-direction: column;
+			min-width: 0;
+			color: inherit;
+			text-decoration: none;
+		}
+
+		.dq__img {
+			position: relative;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			aspect-ratio: 4 / 3;
+			overflow: hidden;
+			border-radius: var(--radius-lg);
+			background: var(--color-background-photo-placeholder);
+		}
+
+		.dq__img img {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+		}
+
+		.dq__img .ti {
+			font-size: 28px;
+			color: var(--color-border-secondary);
+		}
+
+		.dq__sub {
+			margin: 10px 0 2px;
+			font-size: 10px;
+			font-weight: var(--font-weight-semibold);
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			color: var(--color-text-secondary);
+		}
+
+		.dq__name {
+			margin: 0;
+			font-size: 15px;
+			font-weight: var(--font-weight-semibold);
+			line-height: 1.2;
+			color: var(--color-text-primary);
+		}
+
+		.dq__time {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			margin-top: 2px;
+			font-size: 12px;
+			color: var(--color-text-secondary);
+		}
+
+		.dq__count {
+			margin-top: 6px;
+			font-size: 12px;
+			font-weight: var(--font-weight-semibold);
+			color: var(--color-text-brand);
 		}
 	}
 }

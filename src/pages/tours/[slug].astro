@@ -39,6 +39,8 @@ const shareImage = await socialImageFor(getTourCardPhoto(tour));
 	jsonLd={jsonLd}
 	ogImage={shareImage.src}
 	ogImageAlt={shareImage.alt}
+	back={{ href: '/tours/', label: 'Back to all tours' }}
+	photoOnPhone
 >
 	<main id="main">
 		<TourDetailView tour={tour} />

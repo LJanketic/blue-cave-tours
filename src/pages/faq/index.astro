@@ -63,5 +63,33 @@ const jsonLd = faqPageJsonLd(FAQ_ITEMS);
 		.faq-page :global(.cta-band--plain .cta-band__heading) {
 			font-size: var(--font-size-md);
 		}
+
+		/* Compact 2.0 (board FaqsCompact): the title in the display face on white. */
+		@media (max-width: 768px) {
+			.faq-page {
+				padding-top: var(--space-4);
+			}
+
+			.faq-page__title {
+				font-family: var(--font-display);
+				font-size: 34px;
+				font-weight: var(--font-weight-bold);
+				line-height: 0.95;
+				text-transform: uppercase;
+			}
+
+			.faq-page__lead {
+				margin-bottom: var(--space-5);
+				font-size: var(--font-size-sm);
+			}
+
+			.faq-page :global(.cta-band-ui) {
+				margin-top: var(--space-6);
+			}
+
+			.faq-page :global(.cta-band--plain .cta-band__heading) {
+				font-size: 20px;
+			}
+		}
 	}
 </style>

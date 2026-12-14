@@ -19,6 +19,9 @@ export type TrustStat = {
 	icon: string;
 	value: string;
 	label: string;
+	/** Compact 2.0 phone tiles: the number alone, and the words under it. Left out where there's no number. */
+	figure?: string;
+	figureLabel?: string;
 	/** The owner's sign-off (§17): unconfirmed stats aren't shown. */
 	confirmed: boolean;
 };
@@ -99,13 +102,15 @@ export const ABOUT = {
 		// Hidden until the licence is confirmed (C-7); see LICENCE_CONFIRMED.
 		{ icon: 'certificate', value: 'Licensed', label: 'maritime operator', confirmed: LICENCE_CONFIRMED },
 		// Years from FOUNDING_YEAR (D-14, C-1).
-		{ icon: 'calendar', value: `${yearsOperating()} years`, label: 'on the water', confirmed: true },
-		{ icon: 'users', value: `Max ${MAX_GUESTS} persons`, label: 'per group tour', confirmed: true },
+		{ icon: 'calendar', value: `${yearsOperating()} years`, label: 'on the water', figure: String(yearsOperating()), figureLabel: 'years on the water', confirmed: true },
+		{ icon: 'users', value: `Max ${MAX_GUESTS} persons`, label: 'per group tour', figure: String(MAX_GUESTS), figureLabel: 'persons max per group tour', confirmed: true },
 		// Only from REVIEWS, once it has a source with its disclosures (D-5, C-2).
 		{
 			icon: 'star',
 			value: hasRating ? String(REVIEWS.average) : '',
 			label: hasRating ? `from ${REVIEWS.count} reviews` : '',
+			figure: hasRating ? String(REVIEWS.average) : undefined,
+			figureLabel: hasRating ? `from ${REVIEWS.count} reviews` : undefined,
 			confirmed: hasRating,
 		},
 	] satisfies TrustStat[],

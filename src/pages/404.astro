@@ -72,5 +72,39 @@ import { pageTitle } from '../config/site';
 			justify-content: center;
 			gap: var(--space-3);
 		}
+
+		/* Compact 2.0 (no board): display title; the two buttons as on the CTA box, orange first. */
+		@media (max-width: 768px) {
+			.not-found {
+				padding-top: var(--space-10);
+			}
+
+			h1 {
+				font-family: var(--font-display);
+				font-size: 34px;
+				font-weight: var(--font-weight-bold);
+				line-height: 0.95;
+				text-transform: uppercase;
+			}
+
+			.not-found__actions {
+				flex-wrap: nowrap;
+				gap: var(--space-2);
+			}
+
+			.not-found__actions :global(.button) {
+				flex: 1;
+				min-height: 48px;
+				justify-content: center;
+				border-radius: var(--radius-lg);
+				font-weight: var(--font-weight-semibold);
+			}
+
+			.not-found__actions :global(.button:first-child) {
+				border-color: var(--color-cta-on-image);
+				background: var(--color-cta-on-image);
+				color: var(--color-text-on-image);
+			}
+		}
 	}
 </style>

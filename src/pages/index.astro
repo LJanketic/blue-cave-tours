@@ -29,6 +29,10 @@ import { GALLERY_CARD_SIZE, toCardPhoto, type PhotoRef } from '../data/tour-phot
 import { REVIEWS } from '../data/reviews';
 import { CTA_BAND, DESTINATIONS_INTRO, HERO_CTAS, HERO_OVERLINE, HERO_SLIDES, HOW_IT_WORKS, TRUST_ITEMS, TYPE_CARDS } from '../data/marketing';
 import { organizationJsonLd, websiteJsonLd } from '../lib/seo';
+import TourTileCompact from '../components/home/TourTileCompact.astro';
+import SeaWaves from '../components/ui/SeaWaves.astro';
+import { PRIVATE_TOURS } from '../config/private';
+import { charterUrl } from '../config/routes';
 
 const faqPreview = FAQ_ITEMS.slice(0, 4);
 const siteUrl = Astro.site ? String(Astro.site).replace(/\/$/, '') : '';
@@ -86,6 +90,24 @@ const bento = getAllDestinations()
 	}));
 
 const tourNames = Object.fromEntries(getAllTours().map((t) => [t.slug, t.title]));
+
+/*
+ * Phones (≤ 768 px) follow Compact 2.0 (board MainCompactD, Dec 2026): a short
+ * photo strip with waves, the h1 on white, sticky All / Group / Private chips,
+ * a row of destinations and a row of tour tiles with a "build your own" tile,
+ * then How it works, reviews (when ready), the FAQ and the CTA box. The
+ * desktop carousel, trust band, bento and type cards are hidden there. The
+ * board's distance rows, transfers and stats aren't ours, so they're left out.
+ * The strip reuses the first slide's photo, which is already preloaded.
+ */
+const [heroPlace, heroLine] = HERO_OVERLINE.split(' · ');
+const phoneDestinations = await Promise.all(
+	bento.map(async ({ destination, image }) => {
+		const thumb = image ? await getImage({ src: image, widths: [100, 200, 300], format: 'webp', quality: 70 }) : null;
+		return { slug: destination.slug, name: destination.name, tagline: destination.tagline, thumb };
+	}),
+);
+const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slug]?.boat.low;
 ---
 
 <SiteLayout title={HOME_PAGE_TITLE} description={SITE_DEFAULT_DESCRIPTION} solidNav={false} jsonLd={jsonLd} fontPreload>
@@ -100,15 +122,78 @@ const tourNames = Object.fromEntries(getAllTours().map((t) => [t.slug, t.title])
 		fetchpriority="high"
 	/>
 	<main id="main" class="home">
-		<HeroCarousel client:load heading={HERO_OVERLINE} slides={heroSlides} ctas={HERO_CTAS} scrollTarget="trust" />
-		<TrustBand items={TRUST_ITEMS} id="trust" />
+		<div class="home__desktop-hero">
+			<HeroCarousel client:load heading={HERO_OVERLINE} slides={heroSlides} ctas={HERO_CTAS} scrollTarget="trust" />
+		</div>
+
+		<div class="home-m" data-home-filter="all">
+			<div class="home-m__strip">
+				<img src={lcp.src} srcset={lcp.srcset} sizes="100vw" alt="" fetchpriority="high" decoding="async" />
+				<p class="home-m__strip-title display" aria-hidden="true">Hello<br />Blue Cave</p>
+				<SeaWaves />
+			</div>
+			{/* The page's one h1 stays in the carousel (visually hidden here); this is how it looks on phones. */}
+			<p class="home-m__title" aria-hidden="true">
+				<span class="home-m__eyebrow">{heroLine ?? ''}</span>
+				<span class="home-m__h display">{heroPlace}</span>
+			</p>
+			<div class="home-m__chips" role="group" aria-label="Show tours" data-home-chips data-sticky-top hidden>
+				<button type="button" class="home-m__chip" data-filter="all" aria-pressed="true">All</button>
+				<button type="button" class="home-m__chip" data-filter="group" aria-pressed="false"><i class="ti ti-users" aria-hidden="true"></i>Group</button>
+				<button type="button" class="home-m__chip" data-filter="private" aria-pressed="false"><i class="ti ti-crown" aria-hidden="true"></i>Private</button>
+			</div>
+
+			<section class="home-m__sec home-m__sec--dest" aria-labelledby="m-dest-heading">
+				<div class="home-m__head">
+					<h2 id="m-dest-heading" class="home-m__h2">Destinations</h2>
+					<a class="home-m__all" href="/destinations/" aria-label="All destinations"><i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+				</div>
+				<ul class="home-m__row" role="list">
+					{
+						phoneDestinations.map((d) => (
+							<li>
+								<a class="home-m__place" href={`/destinations/${d.slug}/`}>
+									<span class="home-m__place-img">
+										{d.thumb && <img src={d.thumb.src} srcset={d.thumb.srcSet.attribute} sizes="100px" alt="" loading="lazy" decoding="async" />}
+									</span>
+									<span class="home-m__place-name">{d.name}</span>
+									<span class="home-m__place-desc">{d.tagline}</span>
+								</a>
+							</li>
+						))
+					}
+				</ul>
+			</section>
+
+			<section class="home-m__sec" aria-labelledby="m-tours-heading">
+				<div class="home-m__head">
+					<h2 id="m-tours-heading" class="home-m__h2" data-tours-heading>Our tours</h2>
+					<a class="home-m__all" href="/tours/" aria-label="All tours"><i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+				</div>
+				<div class="home-m__row home-m__row--tours">
+					{popularTours.map((tour) => <TourTileCompact tour={tour} privateBoatPrice={privateBoatPrice(tour.slug)} />)}
+					<a class="home-m__own" href={charterUrl()} data-private>
+						<span class="home-m__own-badge">Private</span>
+						<i class="ti ti-crown home-m__own-icon" aria-hidden="true"></i>
+						<span class="home-m__own-title display">Build<br />your<br />own</span>
+						<span class="home-m__own-sub">Your route · your pace</span>
+						<span class="home-m__own-foot"><span>Ask for a quote</span><span class="home-m__own-btn" aria-hidden="true">Plan</span></span>
+					</a>
+				</div>
+			</section>
+		</div>
+		<div class="home__desktop-only">
+			<TrustBand items={TRUST_ITEMS} id="trust" />
+		</div>
 		{/* Video preview (§6.1.4): renders nothing until the operator's footage is in src/config/video.ts. */}
 		{HOME_VIDEO && <VideoPreview video={HOME_VIDEO} bandImage={CTA_PHOTO.src} />}
 
-		<PopularTours tours={popularTours} />
+		<div class="home__desktop-only">
+			<PopularTours tours={popularTours} />
+		</div>
 
 		<div class="home__wrap">
-			<section aria-labelledby="destinations-heading">
+			<section class="home__desktop-only" aria-labelledby="destinations-heading">
 				<SectionHeader title="Destinations" sub={DESTINATIONS_INTRO} id="destinations-heading">
 					<PillLink href="/destinations/" slot="actions">All destinations</PillLink>
 				</SectionHeader>
@@ -131,19 +216,19 @@ const tourNames = Object.fromEntries(getAllTours().map((t) => [t.slug, t.title])
 				</div>
 			</section>
 
-			<section aria-labelledby="types-heading">
+			<section class="home__desktop-only" aria-labelledby="types-heading">
 				<SectionHeader title="Group or private?" id="types-heading" />
 				<TypeCards cards={TYPE_CARDS} />
 			</section>
 
-			<section aria-labelledby="how-heading">
+			<section class="home__how" aria-labelledby="how-heading">
 				<SectionHeader title="How it works" id="how-heading" />
 				<HowItWorks steps={HOW_IT_WORKS} />
 			</section>
 
 			<GuestReviews reviews={REVIEWS} tourNames={tourNames} />
 
-			<section aria-labelledby="faq-heading">
+			<section class="home__faq" aria-labelledby="faq-heading">
 				<SectionHeader title="Common questions" id="faq-heading">
 					<PillLink href="/faq/" ghost slot="actions">All FAQs</PillLink>
 				</SectionHeader>
@@ -162,6 +247,24 @@ const tourNames = Object.fromEntries(getAllTours().map((t) => [t.slug, t.title])
 
 <script>
 	import '../client/scroll-regions';
+
+	// Compact 2.0 chips (phones): All / Group / Private filter the tour row; the destinations row shows with All only.
+	const root = document.querySelector<HTMLElement>('.home-m');
+	const chips = root?.querySelector<HTMLElement>('[data-home-chips]');
+	const heading = root?.querySelector<HTMLElement>('[data-tours-heading]');
+	const HEADINGS: Record<string, string> = { all: 'Our tours', group: 'Group tours', private: 'Private tours' };
+	if (root && chips) {
+		chips.hidden = false;
+		chips.addEventListener('click', (event) => {
+			const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-filter]');
+			if (!button) return;
+			const filter = button.dataset.filter ?? 'all';
+			root.dataset.homeFilter = filter;
+			for (const chip of chips.querySelectorAll('[data-filter]')) chip.setAttribute('aria-pressed', String(chip === button));
+			if (heading) heading.textContent = HEADINGS[filter] ?? HEADINGS.all;
+			root.querySelector('.home-m__row--tours')?.scrollTo({ left: 0 });
+		});
+	}
 </script>
 
 <style>
@@ -213,6 +316,358 @@ const tourNames = Object.fromEntries(getAllTours().map((t) => [t.slug, t.title])
 		@media (max-width: 480px) {
 			.home__bento > :global(li) {
 				flex-basis: min(280px, 80vw);
+			}
+		}
+		.home-m {
+			display: none;
+		}
+
+		/* ---------- Compact 2.0, phones (board MainCompactD) ---------- */
+		@media (max-width: 768px) {
+			.home__desktop-only {
+				display: none;
+			}
+
+			/* The carousel keeps only its h1 on phones, for screen readers and search. */
+			.home__desktop-hero :global(.home-hero) {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				min-height: 0;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+			}
+
+			.home__desktop-hero :global(.home-hero > :not(.home-hero__content)),
+			.home__desktop-hero :global(.home-hero__content > :not(.home-hero__overline)) {
+				display: none;
+			}
+
+			.home-m {
+				display: block;
+				padding: 0 var(--page-gutter);
+			}
+
+			.home-m__strip {
+				position: relative;
+				height: 200px;
+				margin: 0 calc(-1 * var(--page-gutter));
+				overflow: hidden;
+				background: var(--color-background-hero-fallback);
+			}
+
+			.home-m__strip img {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+				object-position: 66% 40%;
+			}
+
+			.home-m__strip::before {
+				content: '';
+				position: absolute;
+				inset: 0 0 auto;
+				z-index: 1;
+				height: 110px;
+				background: linear-gradient(180deg, var(--color-surface-glass-dark), transparent);
+			}
+
+			.home-m__strip-title {
+				position: absolute;
+				top: 58px;
+				left: var(--page-gutter);
+				z-index: 2;
+				margin: 0;
+				font-size: 28px;
+				line-height: 0.9;
+				color: var(--color-text-on-image);
+				text-shadow: var(--text-shadow-hero);
+			}
+
+			.home-m__title {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 4px;
+				margin: 0 0 var(--space-2);
+				padding-top: var(--space-2);
+				text-align: center;
+			}
+
+			.home-m__eyebrow {
+				font-size: 12px;
+				font-weight: var(--font-weight-medium);
+				letter-spacing: 0.02em;
+				color: var(--color-text-secondary);
+			}
+
+			.home-m__h {
+				font-size: 24px;
+				line-height: 1;
+				color: var(--color-text-primary);
+			}
+
+			.home-m__chips {
+				position: sticky;
+				top: var(--site-header-height);
+				z-index: 40;
+				display: flex;
+				gap: var(--space-2);
+				margin: 0 calc(-1 * var(--page-gutter));
+				padding: var(--space-2) var(--page-gutter) 14px;
+				overflow-x: auto;
+				scrollbar-width: none;
+				background: var(--color-background-primary);
+			}
+
+			.home-m__chips[hidden] {
+				display: none;
+			}
+
+			.home-m__chip {
+				flex: 0 0 auto;
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				height: 36px;
+				padding: 0 14px;
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: var(--radius-pill);
+				background: var(--color-background-primary);
+				box-shadow: var(--shadow-chip);
+				color: var(--color-text-primary);
+				font: inherit;
+				font-size: var(--font-size-sm);
+				font-weight: var(--font-weight-medium);
+				cursor: pointer;
+			}
+
+			.home-m__chip .ti {
+				font-size: 16px;
+				color: var(--color-text-secondary);
+			}
+
+			.home-m__chip[aria-pressed='true'] {
+				border-color: var(--color-background-brand);
+				background: var(--color-background-brand);
+				color: var(--color-text-on-image);
+			}
+
+			.home-m__chip[aria-pressed='true'] .ti {
+				color: inherit;
+			}
+
+			.home-m__sec {
+				margin-top: var(--space-6);
+			}
+
+			[data-home-filter='group'] .home-m__sec--dest,
+			[data-home-filter='private'] .home-m__sec--dest {
+				display: none;
+			}
+
+			[data-home-filter='group'] .home-m__row--tours > :not([data-group]),
+			[data-home-filter='private'] .home-m__row--tours > :not([data-private]) {
+				display: none;
+			}
+
+			.home-m__head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: var(--space-2);
+				min-height: 32px;
+				margin-bottom: var(--space-2);
+			}
+
+			.home-m__h2,
+			.home .home__wrap :global(.section-head__title) {
+				margin: 0;
+				font-family: var(--font-display);
+				font-size: 20px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				text-transform: uppercase;
+				color: var(--color-text-primary);
+			}
+
+			.home-m__all {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 44px;
+				height: 44px;
+				margin-right: -10px;
+				border-radius: 50%;
+				color: var(--color-text-brand);
+				font-size: 20px;
+			}
+
+			.home-m__row {
+				display: flex;
+				gap: 12px;
+				margin: 0 calc(-1 * var(--page-gutter));
+				padding: 0 var(--page-gutter) 4px;
+				overflow-x: auto;
+				list-style: none;
+				scroll-padding-inline: var(--page-gutter);
+				scroll-snap-type: x mandatory;
+				scrollbar-width: none;
+			}
+
+			.home-m__row::-webkit-scrollbar {
+				display: none;
+			}
+
+			.home-m__row > li {
+				flex: 0 0 100px;
+				min-width: 0; /* else the one-line caption stretches it past the 100 px square */
+				scroll-snap-align: start;
+			}
+
+			.home-m__place {
+				display: flex;
+				flex-direction: column;
+				color: inherit;
+				text-decoration: none;
+			}
+
+			.home-m__place-img,
+			.home-m__place-img img {
+				display: block;
+				width: 100px;
+				height: 100px;
+				border-radius: var(--radius-lg);
+				object-fit: cover;
+				background: var(--color-background-photo-placeholder);
+			}
+
+			.home-m__place-name {
+				margin-top: var(--space-2);
+				overflow: hidden;
+				font-size: 13px;
+				font-weight: var(--font-weight-semibold);
+				line-height: 1.25;
+				white-space: nowrap;
+				text-overflow: ellipsis;
+				color: var(--color-text-primary);
+			}
+
+			.home-m__place-desc {
+				margin-top: 2px;
+				overflow: hidden;
+				font-size: 12px;
+				line-height: 1.3;
+				white-space: nowrap;
+				text-overflow: ellipsis;
+				color: var(--color-text-secondary);
+			}
+
+			/* "Build your own": brand gradient, crown, big stacked title (board .cx-custom). */
+			.home-m__own {
+				position: relative;
+				flex: 0 0 236px;
+				display: flex;
+				flex-direction: column;
+				aspect-ratio: 4 / 5;
+				padding: var(--space-4) 14px 12px;
+				overflow: hidden;
+				border-radius: var(--radius-xl);
+				background: linear-gradient(160deg, var(--color-background-brand) 0%, var(--color-background-hero-fallback) 100%);
+				color: var(--color-text-on-image);
+				text-decoration: none;
+				scroll-snap-align: start;
+			}
+
+			[data-home-filter='group'] .home-m__own {
+				display: none;
+			}
+
+			.home-m__own-badge {
+				align-self: flex-start;
+				padding: 3px 7px;
+				border-radius: var(--radius-pill);
+				background: var(--color-surface-badge);
+				color: var(--color-category-private-text);
+				font-size: 11px;
+				font-weight: var(--font-weight-semibold);
+				line-height: 1.2;
+			}
+
+			.home-m__own-icon {
+				position: absolute;
+				top: 14px;
+				right: 14px;
+				font-size: 24px;
+				color: var(--color-text-on-image-soft);
+			}
+
+			.home-m__own-title {
+				margin-top: auto;
+				font-size: 30px;
+				line-height: 0.9;
+			}
+
+			.home-m__own-sub {
+				margin-top: var(--space-2);
+				font-size: 12px;
+				color: var(--color-text-on-image-soft);
+			}
+
+			.home-m__own-foot {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				margin-top: 10px;
+				font-size: 12px;
+				color: var(--color-text-on-image-soft);
+			}
+
+			.home-m__own-btn {
+				display: inline-flex;
+				align-items: center;
+				height: 34px;
+				padding: 0 16px;
+				border-radius: var(--radius-pill);
+				background: var(--color-cta-on-image);
+				color: var(--color-text-on-image);
+				font-size: 13px;
+				font-weight: var(--font-weight-semibold);
+			}
+
+			/* The sections kept from desktop: display titles and the FAQ in one box (How it works styles itself). */
+			.home .home__wrap :global(.section-head) {
+				margin: var(--space-8) 0 var(--space-3);
+			}
+
+			.home__faq :global(.faq-acc) {
+				overflow: hidden;
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: var(--radius-lg);
+			}
+
+			.home__faq :global(.faq-acc__item) {
+				margin: 0;
+				border: 0;
+				border-bottom: 1px solid var(--color-border-tertiary);
+				border-radius: 0;
+			}
+
+			.home__faq :global(.faq-acc__item:last-child) {
+				border-bottom: 0;
+			}
+
+			.home__faq :global(.faq-acc__trigger) {
+				min-height: 48px;
+				font-size: 15px;
+				font-weight: var(--font-weight-semibold);
+			}
+
+			.home__cta {
+				margin: var(--space-8) 0 48px;
 			}
 		}
 	}
