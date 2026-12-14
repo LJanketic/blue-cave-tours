@@ -122,6 +122,8 @@ export type DestinationCardDTO = {
 	categories: Destination['categories'];
 	tourCount: number;
 	photo: CardPhoto | null;
+	/** The operator's boat time from Split ("~1 h 40 min"), when the destination has one. Compact 2.0 cards. */
+	travelTime?: string;
 };
 
 export function toDestinationCardDTO(destination: Destination, tourCount: number, photo: CardPhoto | null): DestinationCardDTO {
@@ -134,5 +136,11 @@ export function toDestinationCardDTO(destination: Destination, tourCount: number
 		categories: destination.categories,
 		tourCount,
 		photo,
+		...(travelTimeOf(destination) && { travelTime: travelTimeOf(destination) }),
 	};
+}
+
+/** The destination's "Travel time…" fact, if it has one. */
+function travelTimeOf(destination: Destination): string | undefined {
+	return destination.geo.find((fact) => /^travel time/i.test(fact.label))?.value;
 }

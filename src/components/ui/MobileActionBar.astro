@@ -4,18 +4,27 @@ type Props = {
 	target: string;
 	/** The link's text, e.g. "Book now". */
 	label: string;
+	/** Compact 2.0 (board .dd3-bar): one full-width orange button on frosted white, no info text. */
+	compact?: boolean;
+	/** Tabler icon after the label, e.g. 'arrow-down'. */
+	icon?: string;
+	/** Compact 2.0 tour page: the price on the left, an orange button on the right. */
+	cta?: boolean;
 };
 
-const { target, label } = Astro.props;
+const { target, label, compact = false, icon, cta = false } = Astro.props;
 ---
 
 <!--
 	Phones only (spec §6.3.6). One link, no nested controls. It hides while its
 	target is on screen, and leaves the tab order when hidden.
 -->
-<div class="mobile-action-bar" data-mobile-bar={target}>
-	<div class="mobile-action-bar__info"><slot /></div>
-	<a class="mobile-action-bar__link" href={`#${target}`}>{label}</a>
+<div class:list={['mobile-action-bar', compact && 'mobile-action-bar--compact', cta && 'mobile-action-bar--cta']} data-mobile-bar={target}>
+	{!compact && <div class="mobile-action-bar__info"><slot /></div>}
+	<a class="mobile-action-bar__link" href={`#${target}`}>
+		{label}
+		{icon && <i class={`ti ti-${icon}`} aria-hidden="true" />}
+	</a>
 </div>
 
 <style>
@@ -109,10 +118,52 @@ const { target, label } = Astro.props;
 		.mobile-action-bar__link:hover {
 			opacity: 0.88;
 		}
+
+		.mobile-action-bar--cta {
+			box-shadow: var(--shadow-bar-raised);
+		}
+
+		.mobile-action-bar--cta .mobile-action-bar__link {
+			min-height: 44px;
+			padding: 0 20px;
+			border-radius: var(--radius-lg);
+			background: var(--color-cta-on-image);
+			font-size: 15px;
+			font-weight: var(--font-weight-semibold);
+		}
+
+		.mobile-action-bar--cta .mobile-action-bar__info :global(strong) {
+			font-size: 18px;
+			font-weight: var(--font-weight-bold);
+		}
+
+		.mobile-action-bar--compact {
+			padding: 9px var(--space-4) calc(9px + env(safe-area-inset-bottom));
+			background: var(--color-surface-bar-frosted);
+			-webkit-backdrop-filter: blur(12px);
+			backdrop-filter: blur(12px);
+			box-shadow: none;
+		}
+
+		.mobile-action-bar--compact .mobile-action-bar__link {
+			flex: 1;
+			justify-content: center;
+			gap: var(--space-2);
+			min-height: 48px;
+			border-radius: var(--radius-lg);
+			background: var(--color-cta-on-image);
+			font-size: 15px;
+			font-weight: var(--font-weight-semibold);
+		}
+
+		.mobile-action-bar--compact .mobile-action-bar__link .ti {
+			font-size: 17px;
+		}
 	}
 </style>
 
 <script>
+	// Keeping focus clear of this bar: FocusClear.astro (site-wide).
 	for (const bar of document.querySelectorAll<HTMLElement>('[data-mobile-bar]')) {
 		const target = document.getElementById(bar.dataset.mobileBar ?? '');
 		const link = bar.querySelector<HTMLAnchorElement>('a');

@@ -1,0 +1,71 @@
+---
+/**
+ * Compact 2.0 sea edge (boards TourCompactD, MainCompactD): two slow SVG waves,
+ * a see-through one behind and a solid one in the page colour, so a photo melts
+ * into the page. Decorative. Sits at the bottom of a positioned parent; still
+ * when the system asks for reduced motion.
+ */
+// Paths from the board; each is two periods wide so the loop is seamless.
+const WAVE_BACK = 'M0,22 C240,40 480,40 720,22 C960,4 1200,4 1440,22 C1680,40 1920,40 2160,22 C2400,4 2640,4 2880,22 L2880,70.7 L0,70.7 Z';
+const WAVE_FRONT = 'M0,30 C240,12 480,12 720,30 C960,48 1200,48 1440,30 C1680,12 1920,12 2160,30 C2400,48 2640,48 2880,30 L2880,60 L0,60 Z';
+---
+
+<div class="sea-waves" aria-hidden="true">
+	<svg class="sea-waves__wave sea-waves__wave--back" viewBox="0 0 2880 70.7" preserveAspectRatio="none"><path d={WAVE_BACK}></path></svg>
+	<svg class="sea-waves__wave sea-waves__wave--front" viewBox="0 0 2880 60" preserveAspectRatio="none"><path d={WAVE_FRONT}></path></svg>
+</div>
+
+<style>
+	@layer components {
+		.sea-waves {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			z-index: 3;
+			height: 80px;
+			overflow: hidden;
+			pointer-events: none;
+		}
+
+		.sea-waves__wave {
+			position: absolute;
+			left: -1px;
+			bottom: 0;
+			display: block;
+			width: calc(200% + 4px);
+			shape-rendering: geometricPrecision;
+		}
+
+		.sea-waves__wave--back {
+			height: 66px;
+			fill: var(--color-text-on-image-soft);
+			opacity: 0.6;
+			animation: sea-waves-drift 15s linear infinite;
+			animation-delay: -4s;
+		}
+
+		.sea-waves__wave--front {
+			bottom: -3px;
+			height: 59px;
+			fill: var(--color-background-primary);
+			animation: sea-waves-drift 22s linear infinite reverse;
+			animation-delay: -8s;
+		}
+
+		@keyframes sea-waves-drift {
+			from {
+				transform: translateX(0);
+			}
+			to {
+				transform: translateX(-50%);
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.sea-waves__wave {
+				animation: none;
+			}
+		}
+	}
+</style>

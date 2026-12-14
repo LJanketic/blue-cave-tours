@@ -17,7 +17,15 @@ import Badge from '../ui/Badge.vue';
 
 export type GalleryTag = { icon: string; label: string; tone: BadgeTone };
 
-const props = withDefaults(defineProps<{ photos: GalleryViewPhoto[]; tags?: GalleryTag[] }>(), { tags: () => [] });
+const props = withDefaults(
+	defineProps<{
+		photos: GalleryViewPhoto[];
+		tags?: GalleryTag[];
+		/** Compact 2.0 on phones (≤ 768 px): one rounded photo, three thumbnails, the last with "+N"; dots in the viewer. Desktop is unchanged. */
+		compact?: boolean;
+	}>(),
+	{ tags: () => [], compact: false },
+);
 
 const THUMB_COUNT = 4;
 
@@ -30,6 +38,9 @@ const thumbs = computed(() => realPhotos.value.slice(1, 1 + THUMB_COUNT));
 const moreCount = computed(() => Math.max(0, count.value - 1 - THUMB_COUNT));
 /** The hero's visible text; its accessible name starts with it (WCAG 2.5.3). */
 const heroText = computed(() => (count.value === 1 ? 'View photo' : `View all ${count.value} photos`));
+/** Compact phones show three thumbnails: "+N" on the third counts it and every photo after it. */
+const COMPACT_THUMBS = 3;
+const compactMore = computed(() => (count.value > 1 + COMPACT_THUMBS ? count.value - COMPACT_THUMBS : 0));
 
 const hydrated = ref(false);
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -130,7 +141,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div class="gallery-ui">
+	<div :class="['gallery-ui', compact && 'gallery-ui--compact']">
 		<div class="gallery-ui__hero-wrap">
 			<a
 				v-if="count > 0"
@@ -151,7 +162,8 @@ onBeforeUnmount(() => {
 				/>
 				<span class="gallery-ui__count" aria-hidden="true">
 					<i class="ti ti-photo"></i>
-					{{ heroText }}
+					<span class="gallery-ui__count-full">{{ heroText }}</span>
+					<span v-if="compact" class="gallery-ui__count-short">1 / {{ count }}</span>
 				</span>
 			</a>
 			<div v-else class="gallery-ui__hero gallery-ui__hero--placeholder" role="img" :aria-label="placeholder?.alt">
@@ -178,6 +190,9 @@ onBeforeUnmount(() => {
 					<img :src="photo.src" :srcset="photo.srcset" sizes="(max-width: 768px) 25vw, 222px" :alt="photo.alt" loading="lazy" decoding="async" />
 					<span v-if="position === thumbs.length - 1 && moreCount > 0" class="gallery-ui__more" aria-hidden="true">
 						+{{ moreCount }}
+					</span>
+					<span v-if="compact && position === COMPACT_THUMBS - 1 && compactMore > 0" class="gallery-ui__more gallery-ui__more--compact" aria-hidden="true">
+						+{{ compactMore }}
 					</span>
 				</a>
 			</li>
@@ -209,6 +224,9 @@ onBeforeUnmount(() => {
 					<i class="ti ti-chevron-right" aria-hidden="true"></i>
 				</button>
 			</div>
+			<ol v-if="compact && count > 1" class="gallery-ui__dots" aria-hidden="true">
+				<li v-for="(photo, position) in realPhotos" :key="photo.src" :class="{ 'is-on': position === index }"></li>
+			</ol>
 			<ul v-if="count > 1" class="gallery-ui__strip" role="list">
 				<li v-for="(photo, position) in realPhotos" :key="photo.src">
 					<button
@@ -517,6 +535,110 @@ onBeforeUnmount(() => {
 
 		.gallery-ui__strip {
 			justify-content: flex-start;
+		}
+	}
+	/* Compact 2.0 on phones (board DestDetailCompactH .dd8-*). */
+	.gallery-ui__count-short,
+	.gallery-ui__more--compact,
+	.gallery-ui__dots {
+		display: none;
+	}
+
+	@media (max-width: 768px) {
+		.gallery-ui--compact .gallery-ui__hero-wrap {
+			margin-bottom: 10px;
+		}
+
+		.gallery-ui--compact .gallery-ui__hero {
+			aspect-ratio: auto;
+			height: 214px;
+			border-radius: var(--radius-xl);
+			background: var(--color-background-photo-placeholder);
+		}
+
+		.gallery-ui--compact .gallery-ui__tags,
+		.gallery-ui--compact .gallery-ui__count-full,
+		.gallery-ui--compact .gallery-ui__more:not(.gallery-ui__more--compact),
+		.gallery-ui--compact .gallery-ui__thumbs li:nth-child(n + 4) {
+			display: none;
+		}
+
+		.gallery-ui--compact .gallery-ui__count {
+			right: 10px;
+			bottom: 10px;
+			height: 26px;
+			padding: 0 9px;
+			border-radius: var(--radius-pill);
+			background: var(--color-surface-glass-dark);
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
+			box-shadow: none;
+			color: var(--color-text-on-image);
+			font-size: var(--font-size-xs);
+			font-weight: var(--font-weight-semibold);
+		}
+
+		.gallery-ui--compact .gallery-ui__count .ti {
+			font-size: 13px;
+		}
+
+		.gallery-ui--compact .gallery-ui__count-short,
+		.gallery-ui--compact .gallery-ui__more--compact {
+			display: flex;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumbs {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			margin-bottom: 0;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumb {
+			aspect-ratio: auto;
+			height: 64px;
+			border-radius: var(--radius-lg);
+			background: var(--color-background-photo-placeholder);
+		}
+
+		.gallery-ui--compact .gallery-ui__more--compact {
+			background: var(--color-overlay-thumb);
+			font-size: var(--font-size-base);
+		}
+
+		.gallery-ui--compact .gallery-ui__dialog::backdrop {
+			background: var(--color-background-gallery);
+		}
+
+		.gallery-ui--compact .gallery-ui__strip {
+			display: none;
+		}
+
+		.gallery-ui--compact .gallery-ui__dots {
+			display: flex;
+			justify-content: center;
+			gap: 6px;
+			margin: 0;
+			padding: 14px 0 calc(22px + env(safe-area-inset-bottom));
+			list-style: none;
+		}
+
+		.gallery-ui--compact .gallery-ui__dots li {
+			width: 6px;
+			height: 6px;
+			border-radius: 50%;
+			background: var(--color-dot-inactive);
+			transition:
+				width var(--duration-base) ease,
+				background-color var(--duration-base) ease;
+		}
+
+		.gallery-ui--compact .gallery-ui__dots li.is-on {
+			width: 18px;
+			border-radius: 3px;
+			background: var(--color-text-on-image);
+		}
+
+		.gallery-ui--compact .gallery-ui__full {
+			border-radius: 0;
 		}
 	}
 }

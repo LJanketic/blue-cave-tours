@@ -46,7 +46,7 @@ test('the "Build your own" card comes last on /tours/, whatever the sort', async
 	await expect(last).toHaveAttribute('href', PERFECT_DAY);
 	await expect(last).toContainText('Build your own');
 	for (const sort of ['duration', 'price-asc', 'price-desc', 'recommended']) {
-		await page.getByLabel('Sort tours').selectOption(sort);
+		await page.getByLabel('Sort tours').filter({ visible: true }).selectOption(sort);
 		await expect(last, sort).toHaveAttribute('href', PERFECT_DAY);
 	}
 });

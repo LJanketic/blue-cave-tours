@@ -3,6 +3,14 @@
  * Tour detail (spec §6.3, board 03): gallery, the main column (intro,
  * itinerary, inclusions, good to know, please note) and the sticky booking
  * aside, with a mobile action bar that leads to it.
+ *
+ * Phones (≤ 768 px) follow Compact 2.0 (board TourCompactD, Dec 2026): a
+ * full-bleed photo hero with the name and waves, the facts row, then
+ * Itinerary · About · Included / Not included · Good to know · the booking
+ * card · FAQ, with hairlines between sections and an orange sticky bar. The
+ * booking card keeps today's content and hands off to the unchanged checkout
+ * (no date strip or guest steppers: checkout takes no prefill, decided 9 Dec).
+ * Same DOM as desktop; desktop is unchanged.
  */
 import type { TourDetail } from '../../types/tour';
 import { contactHrefForTour, groupBookHref, isGroupTour, PRIVATE_PLANNER_SLUG, privateBookHref } from '../../lib/booking';
@@ -27,6 +35,7 @@ import StickyAside from '../ui/StickyAside.astro';
 import Button from '../ui/Button.astro';
 import CrownIcon from '../ui/CrownIcon.astro';
 import MobileActionBar from '../ui/MobileActionBar.astro';
+import TourHeroCompact from './TourHeroCompact.astro';
 import FAQAccordion from '../vue/FAQAccordion.vue';
 import type { FaqItem } from '../../data/faq';
 
@@ -53,6 +62,8 @@ const galleryPhotos = await Promise.all(
 );
 
 const crumbs = tourBreadcrumbs(tour);
+// The phone hero's small line over the name: the same labels as the gallery tags.
+const heroEyebrow = heroTags.map((tag) => tag.label).join(' · ');
 
 // "From" prices are the low-season prices, whatever today's season. A private-only tour paid
 // online shows its boat price instead ("From €1,200 / boat", board "Tours — before vs after").
@@ -83,6 +94,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 ---
 
 <article class="tour">
+	<TourHeroCompact photos={galleryPhotos} eyebrow={heroEyebrow} title={tour.title} />
 	<Breadcrumb items={crumbs} />
 	<ImageGallery client:visible photos={galleryPhotos} tags={heroTags} />
 
@@ -97,7 +109,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 					{isGroup ? `Small group, max ${maxGuestsFor(tour.slug)} persons` : 'Private experience'}
 				</span>
 			</p>
-			<section class="tour__section" aria-labelledby="about-heading">
+			<section class="tour__section tour__section--about" aria-labelledby="about-heading">
 				<SectionHeader variant="plain" title={headings.about} id="about-heading" />
 				<!-- [DEVIATE, content] The operator's full description, not the card blurb: it's the only overview the page has. -->
 				<div class="tour__intro" id="intro-body">
@@ -116,14 +128,14 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				}
 			</section>
 
-			<section class="tour__section" aria-labelledby="itinerary-heading">
+			<section class="tour__section tour__section--itinerary" aria-labelledby="itinerary-heading">
 				<SectionHeader variant="plain" title={headings.itinerary} id="itinerary-heading" />
 				<Timeline variant="itinerary" items={tour.itinerary} />
 			</section>
 
 			{
 				showWhyPrivate && (
-					<section class="tour__section" aria-labelledby="private-heading">
+					<section class="tour__section tour__section--private" aria-labelledby="private-heading">
 						<SectionHeader variant="plain" title="Why go private" id="private-heading" />
 						<ul class="tour__list" role="list">
 							{WHY_GO_PRIVATE.map((item) => (
@@ -137,7 +149,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				)
 			}
 
-			<section class="tour__section" aria-labelledby="included-heading">
+			<section class="tour__section tour__section--included" aria-labelledby="included-heading">
 				<SectionHeader variant="plain" title={headings.included} id="included-heading" />
 				<ul class="tour__list" role="list">
 					{
@@ -151,7 +163,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				</ul>
 			</section>
 
-			{(mandatoryFees.length > 0 || tour.notIncluded.length > 0) && <section class="tour__section" aria-labelledby="excluded-heading">
+			{(mandatoryFees.length > 0 || tour.notIncluded.length > 0) && <section class="tour__section tour__section--excluded" aria-labelledby="excluded-heading">
 				<SectionHeader variant="plain" title={headings.notIncluded} id="excluded-heading" />
 				<ul class="tour__list" role="list">
 					{
@@ -174,7 +186,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				</ul>
 			</section>}
 
-			<section class="tour__section" aria-labelledby="know-heading">
+			<section class="tour__section tour__section--know" aria-labelledby="know-heading">
 				<SectionHeader variant="plain" title={headings.goodToKnow} id="know-heading" />
 				<InfoTileGrid>
 					<InfoTile label="Departure">{tour.departure}</InfoTile>
@@ -231,7 +243,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 
 			{
 				tourFaqs.length > 0 && (
-					<section class="tour__section" aria-labelledby="tour-faq-heading">
+					<section class="tour__section tour__section--faq" aria-labelledby="tour-faq-heading">
 						<SectionHeader variant="plain" title={faqHeading} id="tour-faq-heading" />
 						<FAQAccordion client:load items={tourFaqs} idPrefix="tour-faq" />
 						<p class="tour__faq-more">
@@ -243,7 +255,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 
 			{
 				tour.disclaimers.length > 0 && (
-					<section class="tour__section" aria-labelledby="note-heading">
+					<section class="tour__section tour__section--note" aria-labelledby="note-heading">
 						<SectionHeader variant="plain" title="Please note" id="note-heading" />
 						<Notice tone="warn">
 							<ul class="tour__notes">
@@ -319,7 +331,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 		</StickyAside>
 	</div>
 
-	<MobileActionBar target="book" label={primary.label === 'Book group tour tickets' ? 'Book now' : primary.label === 'Plan your experience' || primary.label === 'Plan your private tour' ? primary.label : 'Enquire'}>
+	<MobileActionBar cta target="book" label={primary.label === 'Book group tour tickets' ? 'Book now' : primary.label === 'Plan your experience' || primary.label === 'Plan your private tour' ? primary.label : 'Enquire'}>
 		<p>
 			{
 				fromAmount !== null ? (
@@ -516,6 +528,13 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 
 		.tour__faq-more a:hover {
 			text-decoration: underline;
+		}
+
+		/* A full-size tap target on touch screens. */
+		@media (max-width: 768px) {
+			.tour__faq-more a {
+				min-height: 44px;
+			}
 		}
 
 		.tour__line--note {
@@ -731,6 +750,192 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 		:global(#book) {
 			scroll-margin-top: 72px;
 			scroll-margin-bottom: 88px;
+		}
+		/* ---------- Compact 2.0, phones (board TourCompactD) ---------- */
+		@media (max-width: 768px) {
+			.tour {
+				padding-top: 0;
+			}
+
+			.tour :global(.breadcrumb-nav),
+			.tour :global(.gallery-ui) {
+				display: none;
+			}
+
+			/* The real h1 stays for screen readers and search; the hero shows the name. */
+			.tour__title {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+			}
+
+			/* One column in the board's order: the main column's sections and the booking card become siblings. */
+			.tour__layout {
+				display: flex;
+				flex-direction: column;
+				row-gap: 0;
+				margin-bottom: 40px;
+			}
+
+			.tour__main {
+				display: contents;
+			}
+
+			.tour__meta {
+				order: 0;
+				justify-content: center;
+				gap: var(--space-2) var(--space-4);
+				margin: 20px 0 var(--space-5);
+				font-size: var(--font-size-xs);
+			}
+
+			.tour__meta > span[aria-hidden='true'] {
+				display: none;
+			}
+
+			.tour__meta .ti {
+				font-size: 16px;
+				color: var(--color-text-brand);
+			}
+
+			.tour__section--itinerary { order: 1; }
+			.tour__section--about { order: 2; }
+			.tour__section--private { order: 3; }
+			.tour__section--included { order: 4; }
+			.tour__section--excluded { order: 5; }
+			.tour__section--know { order: 6; }
+			.tour__aside { order: 7; }
+			.tour__section--faq { order: 8; }
+			.tour__section--note { order: 9; }
+
+			/* Hairlines between sections; Not included pairs with Included under one line. */
+			.tour__section {
+				margin: 0;
+				padding: 24px 0 32px;
+				border-top: 1px solid var(--color-border-tertiary);
+			}
+
+			.tour__section--excluded {
+				padding-top: 0;
+				border-top: 0;
+			}
+
+			.tour__section :global(.section-head-plain) {
+				margin: 0 0 var(--space-3);
+				padding: 0;
+				border: 0;
+				font-family: var(--font-display);
+				font-size: 20px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				text-transform: uppercase;
+			}
+
+			.tour__intro {
+				font-size: 15px;
+				line-height: 1.55;
+			}
+
+			.tour__more {
+				margin: var(--space-1) 0 0;
+				padding: 4px 0;
+				font-weight: var(--font-weight-semibold);
+				color: var(--color-text-brand);
+			}
+
+			/* Included / not included: two columns, green checks (board .ct-list). */
+			.tour__list {
+				grid-template-columns: 1fr 1fr;
+				gap: 10px var(--space-3);
+			}
+
+			.tour__list li {
+				font-size: var(--font-size-sm);
+				line-height: 1.3;
+			}
+
+			.tour__yes {
+				color: var(--color-icon-included);
+			}
+
+			/* Good to know: grey tiles (board .ct-know), long text in one column. */
+			.tour__section--know :global(.info-tile) {
+				border-radius: var(--radius-lg);
+			}
+
+			/* The booking card (board .ct-bk): raised white card, display title, orange button. */
+			.tour__aside {
+				margin: 0 0 32px;
+				padding: 24px;
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: var(--radius-xl);
+				background: var(--color-background-primary);
+				box-shadow: var(--shadow-card-raised);
+			}
+
+			.tour__book-heading {
+				margin: 0 0 var(--space-3);
+				font-family: var(--font-display);
+				font-size: 24px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				text-transform: uppercase;
+			}
+
+			.tour :global(.tour__cta.button--primary) {
+				min-height: 48px;
+				border-color: var(--color-cta-on-image);
+				background: var(--color-cta-on-image);
+				font-size: 15px;
+				font-weight: var(--font-weight-semibold);
+			}
+
+			.tour :global(.tour__cta--secondary) {
+				min-height: 48px;
+				border-radius: var(--radius-lg);
+			}
+
+			.tour :global(.tour__cta--secondary .crown-icon),
+			.tour :global(.tour__cta--secondary svg) {
+				color: var(--color-category-private-icon);
+			}
+
+			.tour__policy {
+				justify-content: center;
+			}
+
+			.tour__policy .ti {
+				color: var(--color-icon-included);
+			}
+
+			/* FAQ (board .ct-faq): one bordered box, 48 px rows. */
+			.tour__section--faq :global(.faq-acc) {
+				overflow: hidden;
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: var(--radius-lg);
+			}
+
+			.tour__section--faq :global(.faq-acc__item) {
+				margin: 0;
+				border: 0;
+				border-bottom: 1px solid var(--color-border-tertiary);
+				border-radius: 0;
+				background: var(--color-background-primary);
+			}
+
+			.tour__section--faq :global(.faq-acc__item:last-child) {
+				border-bottom: 0;
+			}
+
+			.tour__section--faq :global(.faq-acc__trigger) {
+				min-height: 48px;
+				padding: var(--space-3) var(--space-4);
+				font-size: var(--font-size-sm);
+				font-weight: var(--font-weight-medium);
+			}
 		}
 	}
 </style>

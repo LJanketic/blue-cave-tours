@@ -80,9 +80,16 @@ const COLUMNS = [
 			</ul>
 		</div>
 		{
-			COLUMNS.map((column) => (
+			COLUMNS.map((column, i) => (
 				<div class="site-footer__col">
-					<h2>{column.heading}</h2>
+					{/* Phones: the column folds (board .fc-tog: a checkbox, so it works without JS). */}
+					<input type="checkbox" class="site-footer__fold" id={`footer-fold-${i}`} aria-label={`Show ${column.heading} links`} />
+					<h2>
+						<label for={`footer-fold-${i}`}>
+							{column.heading}
+							<i class="ti ti-chevron-down site-footer__chev" aria-hidden="true" />
+						</label>
+					</h2>
 					<ul role="list">
 						{column.links.map((link) => (
 							<li>
@@ -95,14 +102,37 @@ const COLUMNS = [
 		}
 	</div>
 	<div class="site-footer__bottom">
+		{/* On phones each part goes on its own line and the " · " separators hide. */}
 		<span>
-			&copy; {new Date().getFullYear()} {SITE_NAME}{IMPRINT && ` · ${IMPRINT.legalName}, ${IMPRINT.address}`}
+			<span class="site-footer__part">&copy; {new Date().getFullYear()} {SITE_NAME}</span>
+			{
+				IMPRINT && (
+					<>
+						<span class="site-footer__sep"> · </span>
+						<span class="site-footer__part">
+							{IMPRINT.legalName}, {IMPRINT.address}
+						</span>
+					</>
+				)
+			}
 		</span>
 		{
 			IMPRINT && (
 				<span>
-					OIB {IMPRINT.oib}{IMPRINT.mb && ` · MB ${IMPRINT.mb}`}{IMPRINT.activity && ` · Djelatnost ${IMPRINT.activity}`} ·{' '}
-					<a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>
+					<span class="site-footer__part">
+						OIB {IMPRINT.oib}
+						{IMPRINT.mb && ` · MB ${IMPRINT.mb}`}
+					</span>
+					{IMPRINT.activity && (
+						<>
+							<span class="site-footer__sep"> · </span>
+							<span class="site-footer__part">Djelatnost {IMPRINT.activity}</span>
+						</>
+					)}
+					<span class="site-footer__sep"> · </span>
+					<span class="site-footer__part">
+						<a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>
+					</span>
 				</span>
 			)
 		}
@@ -225,15 +255,147 @@ const COLUMNS = [
 			color: var(--color-text-tertiary);
 		}
 
+		.site-footer__fold,
+		.site-footer__chev {
+			display: none;
+		}
+
+		.site-footer__col h2 label {
+			cursor: inherit;
+		}
+
+		/* Phones: the Compact 2.0 footer (board .footer at ≤ 768 px): the
+		   wordmark, link columns that fold, the legal lines one per row. */
 		@media (max-width: 768px) {
 			.site-footer__grid {
-				grid-template-columns: 1fr 1fr;
+				grid-template-columns: 1fr;
+				row-gap: 0;
+				padding-inline: 6px;
+			}
+
+			.site-footer__brand {
+				margin-bottom: var(--space-5);
+			}
+
+			.site-footer__logo {
+				font-family: var(--font-display);
+				font-size: 24px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				text-transform: uppercase;
+				color: var(--color-brand);
+			}
+
+			.site-footer__logo .ti {
+				display: none;
+			}
+
+			.site-footer__contacts {
+				gap: var(--space-2);
+			}
+
+			.site-footer__contacts a {
+				font-weight: var(--font-weight-medium);
+			}
+
+			.site-footer__contacts .ti {
+				width: 20px;
+				font-size: 20px;
+				text-align: center;
+				color: var(--color-brand);
+			}
+
+			.site-footer__col {
+				position: relative;
+				border-bottom: 1px solid var(--color-border-tertiary);
+			}
+
+			.site-footer__brand + .site-footer__col {
+				border-top: 1px solid var(--color-border-tertiary);
+			}
+
+			.site-footer__col:last-child {
+				border-bottom: 0;
+			}
+
+			/* Kept focusable and readable for assistive tech, just not visible. */
+			.site-footer__fold {
+				display: block;
+				position: absolute;
+				top: 0;
+				left: 0;
+				width: 1px;
+				height: 1px;
+				margin: 0;
+				opacity: 0;
+				pointer-events: none;
+			}
+
+			.site-footer__col h2 {
+				margin: 0;
+				font-size: var(--font-size-micro);
+				color: var(--color-text-primary);
+			}
+
+			.site-footer__col h2 label {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				min-height: var(--touch-min);
+				padding: 14px 0;
+				cursor: pointer;
+				-webkit-tap-highlight-color: transparent;
+			}
+
+			.site-footer__fold:focus-visible + h2 label {
+				outline: 2px solid var(--color-border-info);
+				outline-offset: 2px;
+				border-radius: var(--radius-sm);
+			}
+
+			.site-footer__chev {
+				display: inline-block;
+				font-size: 16px;
+				color: var(--color-text-tertiary);
+				transition: transform 0.2s ease;
+			}
+
+			.site-footer__fold:checked + h2 .site-footer__chev {
+				transform: rotate(180deg);
+			}
+
+			.site-footer__col ul {
+				display: none;
+				padding-bottom: 10px;
+			}
+
+			.site-footer__fold:checked ~ ul {
+				display: block;
+			}
+
+			.site-footer__col a {
+				display: block;
+			}
+
+			.site-footer__bottom {
+				flex-direction: column;
+				gap: var(--space-3);
+				margin-inline: 6px;
+			}
+
+			.site-footer__sep {
+				display: none;
+			}
+
+			.site-footer__part {
+				display: block;
+				width: fit-content;
 			}
 		}
 
-		@media (max-width: 480px) {
-			.site-footer__grid {
-				grid-template-columns: 1fr;
+		@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+			.site-footer__chev {
+				transition: none;
 			}
 		}
 	}

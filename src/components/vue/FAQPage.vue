@@ -84,7 +84,7 @@ onMounted(() => {
 		<p class="sr-only" role="status">{{ status }}</p>
 
 		<div class="faq__layout">
-			<div class="faq__cats" role="group" aria-label="FAQ categories">
+			<div class="faq__cats" role="group" aria-label="FAQ categories" data-sticky-top>
 				<button type="button" class="faq__cat" :aria-pressed="activeCategory === 'all'" @click="activeCategory = 'all'">
 					<i class="ti ti-list" aria-hidden="true"></i>
 					All
@@ -397,13 +397,151 @@ onMounted(() => {
 		text-decoration: underline;
 	}
 
+	/* Compact 2.0 (board FaqsCompact): a round search field, topic chips in one sideways row that sticks
+	   under the bar, each group headed by an icon tile and a display title over one bordered list. */
 	@media (max-width: 768px) {
 		.faq__layout {
 			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-4);
+		}
+
+		.faq__search {
+			position: relative;
+			margin-bottom: var(--space-3);
+		}
+
+		.faq__search input {
+			min-height: 48px;
+			padding: 0 104px 0 var(--space-4);
+			border: 1px solid var(--color-border-tertiary);
+			border-radius: var(--radius-pill);
+			box-shadow: var(--shadow-chip);
+			font-size: 15px;
+		}
+
+		.faq__search-btn {
+			position: absolute;
+			top: 6px;
+			right: 6px;
+			bottom: 6px;
+			padding: 0 var(--space-4);
+			border-radius: var(--radius-pill);
 		}
 
 		.faq__cats {
-			position: static;
+			position: sticky;
+			top: var(--site-header-height);
+			z-index: 30;
+			flex-direction: row;
+			gap: var(--space-2);
+			margin: 0 calc(-1 * var(--page-gutter));
+			padding: var(--space-2) var(--page-gutter) 14px;
+			overflow-x: auto;
+			scrollbar-width: none;
+			background: var(--color-background-primary);
+			border-bottom: 1px solid var(--color-border-tertiary);
+		}
+
+		.faq__cats::-webkit-scrollbar {
+			display: none;
+		}
+
+		.faq__cat {
+			flex: 0 0 auto;
+			width: auto;
+			height: 36px;
+			padding: 0 14px;
+			border: 1px solid var(--color-border-tertiary);
+			border-radius: var(--radius-pill);
+			background: var(--color-background-primary);
+			box-shadow: var(--shadow-chip);
+			color: var(--color-text-primary);
+			font-weight: var(--font-weight-medium);
+			white-space: nowrap;
+		}
+
+		.faq__cat .ti {
+			display: none;
+		}
+
+		.faq__cat[aria-pressed='true'] {
+			border-color: var(--color-background-brand);
+			background: var(--color-background-brand);
+			color: var(--color-text-on-image);
+		}
+
+		.faq__count {
+			margin-left: 2px;
+			padding: 0 6px;
+			border: 0;
+			background: var(--color-background-secondary);
+			color: var(--color-text-secondary);
+		}
+
+		.faq__cat[aria-pressed='true'] .faq__count {
+			background: var(--color-background-primary);
+			color: var(--color-text-brand);
+		}
+
+		.faq__group {
+			margin-bottom: var(--space-8);
+			scroll-margin-top: 120px;
+		}
+
+		.faq__group-head {
+			gap: 10px;
+			padding-bottom: 0;
+			border-bottom: 0;
+		}
+
+		.faq__group-head h2 {
+			font-family: var(--font-display);
+			font-size: 20px;
+			font-weight: var(--font-weight-bold);
+			line-height: 1;
+			text-transform: uppercase;
+		}
+
+		.faq__group-icon {
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
+			font-size: 17px;
+		}
+
+		.faq__list {
+			border-color: var(--color-border-tertiary);
+			border-radius: var(--radius-xl);
+		}
+
+		.faq__item + .faq__item {
+			border-top-width: 1px;
+		}
+
+		.faq__q button {
+			min-height: 52px;
+			padding: 14px var(--space-4);
+			font-size: 15px;
+			line-height: 1.35;
+		}
+
+		.faq__q button:hover,
+		.is-open .faq__q button {
+			background: none;
+		}
+
+		.faq__q .ti {
+			font-size: 18px;
+			color: var(--color-text-secondary);
+		}
+
+		.faq__a {
+			padding: 0 var(--space-4) var(--space-4);
+		}
+
+		.faq__a p {
+			font-size: var(--font-size-sm);
+			line-height: 1.55;
 		}
 	}
 }

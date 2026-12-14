@@ -1,0 +1,37 @@
+---
+/**
+ * Keyboard focus never hides under the sticky parts of a page (WCAG 2.4.11): the top bar, a
+ * sticky chip row (`data-sticky-top`) or the phone booking bar (`data-mobile-bar`). Browsers
+ * only scroll a focused element when it is fully off screen, so a covered one is nudged clear.
+ * Not used in the checkout, which stays as it is.
+ */
+---
+
+<script>
+	const GAP = 8;
+
+	function coverBottom(el: HTMLElement): number {
+		let bottom = 0;
+		const covers = [document.getElementById('site-header'), ...document.querySelectorAll<HTMLElement>('[data-sticky-top]')];
+		for (const cover of covers) {
+			if (!cover || cover.contains(el)) continue;
+			const r = cover.getBoundingClientRect();
+			// Only while it sits pinned at the top of the screen.
+			if (r.height > 0 && r.top <= 1 + (document.getElementById('site-header')?.getBoundingClientRect().height ?? 0)) bottom = Math.max(bottom, r.bottom);
+		}
+		return bottom;
+	}
+
+	document.addEventListener('focusin', (event) => {
+		const el = event.target as HTMLElement | null;
+		if (!el || el.closest('#site-header, [data-mobile-bar], [data-phone-hero]')) return;
+		const r = el.getBoundingClientRect();
+		const top = coverBottom(el);
+		if (top && r.top < top) {
+			window.scrollBy({ top: r.top - top - GAP, behavior: 'instant' });
+			return;
+		}
+		const bar = document.querySelector<HTMLElement>('[data-mobile-bar]:not(.is-hidden)')?.getBoundingClientRect();
+		if (bar && bar.height > 0 && r.bottom > bar.top && r.top < bar.bottom) window.scrollBy({ top: r.bottom - bar.top + GAP, behavior: 'instant' });
+	});
+</script>

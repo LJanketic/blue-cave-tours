@@ -492,6 +492,93 @@ const newTab = { target: '_blank', rel: 'noopener' };
 			.contact__grid {
 				grid-template-columns: 1fr;
 			}
+
+			/* Compact 2.0 (no board; the FAQ page's look): display title on white, bordered tiles with an
+			   icon tile, a display heading on the form, 48 px fields and an orange full-width button.
+			   The form's fields and flow are unchanged (decided 6 Dec). */
+			.contact {
+				padding-top: var(--space-4);
+			}
+
+			.contact__title {
+				font-family: var(--font-display);
+				font-size: 34px;
+				font-weight: var(--font-weight-bold);
+				line-height: 0.95;
+				text-transform: uppercase;
+			}
+
+			.contact__lead {
+				margin-bottom: var(--space-5);
+				font-size: var(--font-size-sm);
+			}
+
+			.contact__cards {
+				gap: 10px;
+			}
+
+			.contact__card {
+				padding: 14px var(--space-4);
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: var(--radius-xl);
+				background: var(--color-background-primary);
+			}
+
+			a.contact__card:hover {
+				background: var(--color-background-secondary);
+			}
+
+			.contact__icon {
+				width: 34px;
+				height: 34px;
+				border-radius: 10px;
+			}
+
+			.contact__hours {
+				gap: var(--space-3);
+				border-radius: var(--radius-xl);
+				background: var(--color-background-info);
+			}
+
+			.contact__form-card {
+				padding: var(--space-5) var(--space-4);
+				border-color: var(--color-border-tertiary);
+				border-radius: var(--radius-xl);
+				box-shadow: var(--shadow-card-raised);
+			}
+
+			.contact__form-title {
+				margin-bottom: var(--space-3);
+				font-family: var(--font-display);
+				font-size: 20px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				text-transform: uppercase;
+			}
+
+			.contact :global(.form-field-ui input),
+			.contact :global(.form-field-ui select),
+			.contact :global(.form-field-ui textarea) {
+				min-height: 48px;
+				border-radius: var(--radius-lg);
+				font-size: 16px; /* no zoom on focus in iOS Safari */
+			}
+
+			.contact :global(.contact__submit) {
+				width: 100%;
+				min-height: 48px;
+				justify-content: center;
+				border: 0;
+				border-radius: var(--radius-lg);
+				background: var(--color-cta-on-image);
+				font-size: 15px;
+				font-weight: var(--font-weight-semibold);
+			}
+
+			.contact :global(.map-link-wrap a),
+			.contact :global(.map-link__img) {
+				border-radius: var(--radius-xl);
+			}
 		}
 	}
 </style>

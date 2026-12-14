@@ -22,28 +22,19 @@ test('the carousel can be paused from the keyboard, and Pause comes first', asyn
 	await expect(carousel.locator('.home-hero__dot[aria-current="true"]')).toHaveAttribute('aria-label', current ?? '');
 });
 
-test('on a touch phone the dots show alone after the CTAs, and a tap on the active dot pauses', async ({ browser }) => {
+test('on a touch phone the carousel keeps only its h1 (Compact 2.0) and doesn\'t rotate', async ({ browser }) => {
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 	const page = await context.newPage();
 	await page.goto('/');
 	await page.waitForFunction(() => document.querySelectorAll('astro-island[ssr]').length === 0);
 	const carousel = page.locator('[aria-roledescription="carousel"]');
-	// The design has no visible Pause: it shows only on keyboard focus.
-	await expect(carousel.getByRole('button', { name: 'Pause slideshow' })).toHaveCSS('opacity', '0');
-	const [dots, ctas] = await Promise.all([carousel.locator('.home-hero__dots').boundingBox(), carousel.locator('.home-hero__ctas').boundingBox()]);
-	if (!dots || !ctas) throw new Error('hero controls not laid out');
-	expect(dots.y).toBeGreaterThan(ctas.y + ctas.height);
-
-	// DOM order matches the look for everything but Pause: CTAs, then the dots.
-	const order = await carousel.locator('.home-hero__content').locator('button, a').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim()));
-	expect(order).toEqual(['Pause slideshow', 'Browse group tours', 'Plan a private experience', 'Show slide 1 of 3', 'Show slide 2 of 3', 'Show slide 3 of 3']);
-
-	const active = carousel.locator('.home-hero__dot[aria-current="true"]');
-	await active.tap();
-	await expect(carousel.locator('.home-hero__slides')).toHaveAttribute('aria-live', 'polite');
-	await expect(carousel.locator('.home-hero__pause')).toHaveAccessibleName('Play slideshow');
-	await active.tap();
-	await expect(carousel.locator('.home-hero__pause')).toHaveAccessibleName('Pause slideshow');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Blue Cave & island hopping · Split, Croatia');
+	// Nothing in it can take focus or be tapped: its controls aren't rendered on phones.
+	await expect(carousel.locator('button:visible, a:visible')).toHaveCount(0);
+	await expect(page.locator('.home-m__strip')).toBeVisible();
+	// Only the first slide's photo (shared with the strip) is ever fetched.
+	await page.waitForTimeout(7000);
+	await expect(carousel.locator('.home-hero__photo[src]')).toHaveCount(1);
 	await context.close();
 });
 

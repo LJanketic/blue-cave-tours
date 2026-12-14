@@ -30,7 +30,7 @@ test('the destination dropdown filters the list and its first option clears it',
 	await page.goto('/tours/');
 	const count = page.locator('.tours-results__count');
 	const total = Number(await count.locator('strong').innerText());
-	const select = page.getByLabel('Destination');
+	const select = page.getByLabel('Destination').filter({ visible: true });
 	await select.selectOption({ label: 'Korčula' });
 	await expect(page).toHaveURL(/\?destination=korcula$/);
 	await expect(count).toContainText(/match(es)? your filters/); // "1 tour matches" / "2 tours match"
@@ -42,11 +42,11 @@ test('the destination dropdown filters the list and its first option clears it',
 
 test('a destination page link (?destination=vis) selects its grouped option', async ({ page }) => {
 	await page.goto('/tours/?destination=vis');
-	await expect(page.getByLabel('Destination')).toHaveValue('blue-cave');
-	await expect(page.getByLabel('Destination').locator('option:checked')).toHaveText('Blue Cave & Vis');
+	await expect(page.getByLabel('Destination').filter({ visible: true })).toHaveValue('blue-cave');
+	await expect(page.getByLabel('Destination').filter({ visible: true }).locator('option:checked')).toHaveText('Blue Cave & Vis');
 	const shown = await page.locator('.tours-results__grid > li').count();
 	await page.getByRole('button', { name: 'Clear filters' }).first().click();
-	await expect(page.getByLabel('Destination')).toHaveValue('');
+	await expect(page.getByLabel('Destination').filter({ visible: true })).toHaveValue('');
 	await expect(page).toHaveURL(/\/tours\/$/);
 	expect(await page.locator('.tours-results__grid > li').count()).toBeGreaterThan(shown);
 });
@@ -54,7 +54,7 @@ test('a destination page link (?destination=vis) selects its grouped option', as
 test('a click anywhere on a dropdown pill lands on its select', async ({ page }) => {
 	await page.goto('/tours/');
 	for (const name of ['Destination', 'Sort tours']) {
-		const select = page.getByLabel(name);
+		const select = page.getByLabel(name).filter({ visible: true });
 		const pill = select.locator('xpath=..');
 		const box = (await pill.boundingBox())!;
 		// The icon end and the chevron end of the pill both hit the select, not the icons.
@@ -69,7 +69,7 @@ test('sort by price puts the cheapest first and quote-only tours last', async ({
 	await page.goto('/tours/');
 	// The sort is the island's: choosing before it hydrates (WebKit is slower) changes nothing.
 	await page.waitForFunction(() => document.querySelectorAll('astro-island[ssr]').length === 0);
-	await page.getByLabel('Sort tours').selectOption('price-asc');
+	await page.getByLabel('Sort tours').filter({ visible: true }).selectOption('price-asc');
 	// "€1,200" is grouped en-GB: drop the comma, or Number() gives NaN and the order check passes by luck.
 	const amounts = async () =>
 		(await page.locator('.tour-card-ui__amount').allInnerTexts()).map((p) => (p.startsWith('€') ? Number(p.slice(1).replace(/,/g, '')) : Infinity));
@@ -164,8 +164,9 @@ test.describe('phone', () => {
 				const header = document.getElementById('site-header')?.getBoundingClientRect();
 				const bar = document.querySelector('.mobile-action-bar:not(.is-hidden)')?.getBoundingClientRect();
 				const overlaps = (b?: DOMRect) => Boolean(b && b.height > 0 && r.top < b.bottom && r.bottom > b.top);
-				// Elements inside the header or the bar are allowed to be there.
-				if (el.closest('#site-header, .mobile-action-bar')) return null;
+				// Elements inside the header or the bar are allowed to be there. So is the phone photo hero
+				// (Compact 2.0): it starts under the bar on purpose, and the bar is clear over it.
+				if (el.closest('#site-header, .mobile-action-bar, [data-phone-hero]')) return null;
 				return overlaps(header) || overlaps(bar) ? `${el.tagName} "${el.textContent?.trim().slice(0, 30)}"` : null;
 			});
 			if (hit) problems.push(hit);

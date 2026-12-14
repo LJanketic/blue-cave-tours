@@ -7,9 +7,21 @@ type Props = {
 	 * the bar floats over the photo and turns solid after 40px of scroll.
 	 */
 	solid?: boolean;
+	/** Phones (Compact 2.0): the round back button at the left of the bar. Unset on the home page. */
+	back?: { href: string; label: string };
+	/** Overlay pages whose hero turns into a plain white head on phones (PhotoHero compact): no photo behind the bar there. */
+	compactHero?: boolean;
+	/**
+	 * Solid pages that open with a full-bleed photo on phones (Compact 2.0 tour
+	 * page, [data-phone-hero]): there the bar stays in place but is clear over
+	 * the photo, with frosted buttons, and turns white once the photo scrolls away.
+	 */
+	photoOnPhone?: boolean;
 };
 
-const { solid = true } = Astro.props;
+const { solid = true, back, compactHero = false, photoOnPhone = false } = Astro.props;
+// The two-line wordmark on phones: "Hello" over "Blue Cave".
+const [wordFirst, ...wordRest] = SITE_NAME.split(' ');
 // Production serves directory-style URLs (/about/), dev serves /about: strip the
 // trailing slash so exact-match checks work in both.
 const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
@@ -30,19 +42,29 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 ---
 
 <header
-	class:list={['site-header', solid ? 'nav-solid' : 'site-header--overlay on-photo']}
+	class:list={['site-header', solid ? 'nav-solid' : 'site-header--overlay on-photo', !solid && compactHero && 'site-header--compact-hero']}
 	id="site-header"
 	data-overlay={String(!solid)}
+	data-photo-phone={photoOnPhone ? 'true' : undefined}
 >
 	<div class="site-header__bar">
+		{
+			back ? (
+				<a class="site-header__back" href={back.href}>
+					<i class="ti ti-chevron-left" aria-hidden="true" />
+					<span class="sr-only">{back.label}</span>
+				</a>
+			) : (
+				<span class="site-header__back-spacer" aria-hidden="true" />
+			)
+		}
 		<a class="site-header__logo" href="/">
 			<i class="ti ti-sailboat" aria-hidden="true"></i>
-			{SITE_NAME}
+			<span class="site-header__word">{wordFirst}</span>
+			{' '}
+			<span class="site-header__word">{wordRest.join(' ')}</span>
 		</a>
 		<nav class="site-header__nav" id="primary-nav" aria-label="Main">
-			<button type="button" class="site-header__close" id="menu-close" aria-label="Close menu">
-				<i class="ti ti-x" aria-hidden="true"></i>
-			</button>
 			<ul class="site-header__links" role="list">
 				{
 					NAV_LINKS.map(({ href, label, exact, menuOnly }) => {
@@ -57,20 +79,21 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 									href={href}
 								>
 									{label}
+									<i class="ti ti-chevron-right site-header__chev" aria-hidden="true" />
 								</a>
 							</li>
 						);
 					})
 				}
 			</ul>
-			<a class="site-header__menu-cta site-header__menu-only" href="/tours/">Book now</a>
 		</nav>
+		<div class="site-header__scrim" id="menu-scrim" aria-hidden="true"></div>
 		<a class:list={['site-header__action', !solid && 'site-header__action--outline']} href={action.href}>
 			{action.label}
 		</a>
 		<button type="button" class="site-header__toggle" id="menu-toggle" aria-expanded="false" aria-controls="primary-nav">
-			<span class="sr-only">Menu</span>
-			<i class="ti ti-menu-2" aria-hidden="true"></i>
+			<span class="sr-only" id="menu-toggle-label">Menu</span>
+			<i class="ti ti-menu-2" id="menu-toggle-icon" aria-hidden="true"></i>
 		</button>
 	</div>
 </header>
@@ -150,6 +173,11 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 		.site-header__logo .ti {
 			font-size: var(--font-size-lg);
 			color: var(--color-brand);
+		}
+
+		/* Desktop: one line of text again. As flex items the words would sit the 7px gap apart instead of a space. */
+		.site-header__word {
+			display: contents;
 		}
 
 		.site-header__links {
@@ -236,69 +264,193 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 		}
 
 		.site-header__toggle,
-		.site-header__close,
-		.site-header__menu-only {
+		.site-header__menu-only,
+		.site-header__back,
+		.site-header__back-spacer,
+		.site-header__chev,
+		.site-header__scrim {
 			display: none;
 		}
 
-		/* Phones: hamburger and a full-screen menu panel (kept from the current site). */
+		/* Phones: the Compact 2.0 bar (board .ct-bar): round back button, the
+		   two-line wordmark in the middle, round menu button; the menu drops
+		   down as a sheet under the bar. */
 		@media (max-width: 768px) {
+			.site-header__bar {
+				display: grid;
+				grid-template-columns: 40px minmax(0, 1fr) 40px;
+				align-items: center;
+				gap: var(--space-2);
+				height: var(--site-header-height);
+				padding: 0 var(--space-3);
+			}
+
 			.site-header__action {
 				display: none;
 			}
 
+			.site-header__back,
 			.site-header__toggle {
-				display: flex;
+				display: inline-flex;
 				align-items: center;
 				justify-content: center;
-				width: var(--touch-min);
-				height: var(--touch-min);
-				margin: -6px -10px -6px 0;
+				width: 40px;
+				height: 40px;
+				margin: 0;
 				padding: 0;
 				border: 0;
-				border-radius: var(--radius-md);
-				background: none;
+				border-radius: 50%;
+				background: var(--color-icon-button);
 				color: var(--color-text-primary);
 				font-size: 22px;
+				text-decoration: none;
 				cursor: pointer;
+				transition:
+					background-color var(--duration-base) ease,
+					color var(--duration-base) ease;
+			}
+
+			.site-header__back {
+				grid-column: 1;
+			}
+
+			.site-header__back-spacer {
+				display: block;
+				grid-column: 1;
+			}
+
+			.site-header__toggle {
+				grid-column: 3;
+			}
+
+			/* The wordmark: display face, brand blue, "Hello" over "Blue Cave". */
+			.site-header__logo {
+				grid-column: 2;
+				justify-self: center;
+				flex-direction: column;
+				gap: 0;
+				margin: 0;
+				font-family: var(--font-display);
+				font-size: 19px;
+				font-weight: var(--font-weight-bold);
+				line-height: 0.9;
+				text-align: center;
+				text-transform: uppercase;
+				color: var(--color-brand);
+				transition:
+					opacity 0.35s ease,
+					transform 0.35s ease;
+			}
+
+			.site-header__logo .ti {
+				display: none;
+			}
+
+			.site-header__word {
+				display: block;
+			}
+
+			/* Over a photo: frosted buttons with white icons; the wordmark waits
+			   until the bar turns solid (the photo carries the page's title). */
+			.site-header.on-photo .site-header__back,
+			.site-header.on-photo .site-header__toggle {
+				background: var(--color-icon-button-on-photo);
+				backdrop-filter: blur(10px);
+				-webkit-backdrop-filter: blur(10px);
+				color: var(--color-text-on-image);
+			}
+
+			.site-header.on-photo .site-header__logo {
+				opacity: 0;
+				transform: translateY(-6px);
+				pointer-events: none;
+			}
+
+			/* Photo on phones: the first state is set without a fade, so the dark
+			   wordmark never shows over the photo while the page loads. */
+			.site-header[data-photo-phone='true']:not(.is-synced),
+			.site-header[data-photo-phone='true']:not(.is-synced) .site-header__logo {
+				transition: none;
+			}
+
+			/* Photo on phones (solid pages): clear while over the photo. */
+			.site-header.is-phone-photo {
+				background: transparent;
+				backdrop-filter: none;
+				-webkit-backdrop-filter: none;
+				border-bottom-color: transparent;
+			}
+
+			/* Compact hero: no photo on phones, so grey buttons and the normal focus ring. */
+			.site-header--compact-hero::before {
+				display: none;
+			}
+
+			.site-header--compact-hero.on-photo .site-header__back,
+			.site-header--compact-hero.on-photo .site-header__toggle {
+				background: var(--color-icon-button);
+				backdrop-filter: none;
+				-webkit-backdrop-filter: none;
+				color: var(--color-text-primary);
+			}
+
+			/* The board hides the wordmark over photos only; a compact hero has none on phones. */
+			.site-header--compact-hero.on-photo .site-header__logo {
+				color: var(--color-brand);
+				opacity: 1;
+				transform: none;
+				pointer-events: auto;
+			}
+
+			.site-header--compact-hero.on-photo :focus-visible {
+				outline-color: var(--color-focus-ring);
+				box-shadow: none;
+			}
+
+			/* Scrolled past the photo: plain icons on the white bar. */
+			.site-header--overlay.nav-solid .site-header__back,
+			.site-header--overlay.nav-solid .site-header__toggle {
+				background: transparent;
+			}
+
+			/* The menu sheet. backdrop-filter makes the header the containing
+			   block for fixed descendants, so it's dropped while open. */
+			.site-header.is-open {
+				background: var(--color-surface-bar-solid);
+				backdrop-filter: none;
+				-webkit-backdrop-filter: none;
+				border-bottom-color: var(--color-border-tertiary);
+			}
+
+			.site-header.is-open::before {
+				opacity: 0;
 			}
 
 			.site-header__nav {
 				display: none;
 				position: fixed;
-				inset: 0;
+				top: var(--site-header-height);
+				right: 0;
+				left: 0;
 				z-index: var(--z-menu);
 				flex-direction: column;
-				padding: 72px var(--page-gutter) var(--space-6);
+				max-height: calc(100dvh - var(--site-header-height));
+				padding: var(--space-1) var(--page-gutter) var(--space-3);
 				overflow-y: auto;
 				background: var(--color-background-primary);
-			}
-
-			/* backdrop-filter makes the header the containing block for fixed
-			   descendants, which would squeeze the panel into the bar. */
-			.site-header.is-open {
-				backdrop-filter: none;
-				-webkit-backdrop-filter: none;
+				border-bottom: 1px solid var(--color-border-tertiary);
 			}
 
 			.site-header.is-open .site-header__nav {
 				display: flex;
 			}
 
-			.site-header__close {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				position: absolute;
-				top: var(--space-2);
-				right: calc(var(--page-gutter) - 10px);
-				width: var(--touch-min);
-				height: var(--touch-min);
-				border: 0;
-				background: none;
-				color: var(--color-text-primary);
-				font-size: 26px;
-				cursor: pointer;
+			.site-header.is-open .site-header__scrim {
+				display: block;
+				position: fixed;
+				inset: var(--site-header-height) 0 0;
+				z-index: calc(var(--z-menu) - 1);
+				background: var(--color-scrim-menu);
 			}
 
 			.site-header__links {
@@ -310,29 +462,34 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 				display: block;
 			}
 
+			.site-header__links li:last-child .site-header__link {
+				border-bottom: 0;
+			}
+
 			.site-header__link {
 				display: flex;
 				align-items: center;
+				justify-content: space-between;
 				min-height: var(--touch-min);
-				padding: 10px 0;
-				border-bottom: 0.5px solid var(--color-border-tertiary);
-				font-size: var(--font-size-xl);
+				padding: var(--space-3) 0;
+				border-bottom: 1px solid var(--color-border-tertiary);
+				font-size: var(--font-size-base);
 				font-weight: var(--font-weight-medium);
 				color: var(--color-text-primary);
 			}
 
-			.site-header__menu-cta {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				min-height: var(--touch-min);
-				margin-top: auto;
-				border-radius: var(--radius-btn);
-				background: var(--color-background-brand);
-				color: var(--color-text-on-image);
-				font-size: var(--font-size-base);
-				font-weight: var(--font-weight-semibold);
-				text-decoration: none;
+			.site-header__chev {
+				display: inline-block;
+				font-size: 18px;
+				color: var(--color-text-tertiary);
+			}
+		}
+
+		@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+			.site-header__logo,
+			.site-header__back,
+			.site-header__toggle {
+				transition: none;
 			}
 		}
 
@@ -348,8 +505,10 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 <script>
 	const header = document.getElementById('site-header');
 	const toggle = document.getElementById('menu-toggle');
-	const closeBtn = document.getElementById('menu-close');
 	const nav = document.getElementById('primary-nav');
+	const scrim = document.getElementById('menu-scrim');
+	const toggleLabel = document.getElementById('menu-toggle-label');
+	const toggleIcon = document.getElementById('menu-toggle-icon');
 
 	if (header && toggle && nav) {
 		const headerEl = header;
@@ -359,10 +518,10 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 		const focusableSelector =
 			'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-		// The open menu covers the whole screen, so the trap cycles through the panel
-		// only (close button, links and Book now).
+		// The menu sheet hangs under the bar, so the trap cycles through its links
+		// and the menu button above them (which closes it), in DOM order.
 		function getFocusables(): HTMLElement[] {
-			return Array.from(navEl.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+			return [...Array.from(navEl.querySelectorAll<HTMLElement>(focusableSelector)), toggleEl].filter(
 				(el) => el.getClientRects().length > 0,
 			);
 		}
@@ -371,24 +530,36 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 		// accessibility tree while it's open.
 		function coveredElements(): HTMLElement[] {
 			return [
-				...headerEl.querySelectorAll<HTMLElement>('.site-header__logo, .site-header__action, #menu-toggle'),
+				...headerEl.querySelectorAll<HTMLElement>('.site-header__back, .site-header__logo, .site-header__action'),
 				...document.querySelectorAll<HTMLElement>('main, .site-footer, .skip-link'),
 			];
 		}
 
 		const overlay = headerEl.dataset.overlay === 'true';
+		const phoneQuery = window.matchMedia('(max-width: 768px)');
+		const phoneHero = headerEl.dataset.photoPhone === 'true' ? document.querySelector<HTMLElement>('[data-phone-hero]') : null;
+
+		// Solid pages with a photo at the top on phones: over the photo until its bottom passes under the bar.
+		function overPhoneHero(): boolean {
+			return phoneHero !== null && phoneQuery.matches && phoneHero.getBoundingClientRect().bottom > 90;
+		}
 
 		// White text and the white focus ring only while the bar sits on the photo:
 		// not once it's solid, and not while the white menu panel is open.
 		function syncOnPhoto() {
-			const onPhoto = overlay && !headerEl.classList.contains('nav-solid') && !headerEl.classList.contains('is-open');
+			const open = headerEl.classList.contains('is-open');
+			const phonePhoto = overPhoneHero() && !open;
+			const onPhoto = (overlay && !headerEl.classList.contains('nav-solid') && !open) || phonePhoto;
 			headerEl.classList.toggle('on-photo', onPhoto);
+			headerEl.classList.toggle('is-phone-photo', phonePhoto);
 		}
 
 		function setOpen(open: boolean) {
 			headerEl.classList.toggle('is-open', open);
 			syncOnPhoto();
 			toggleEl.setAttribute('aria-expanded', String(open));
+			if (toggleLabel) toggleLabel.textContent = open ? 'Close menu' : 'Menu';
+			toggleIcon?.classList.replace(open ? 'ti-menu-2' : 'ti-x', open ? 'ti-x' : 'ti-menu-2');
 			document.body.style.overflow = open ? 'hidden' : '';
 			for (const el of coveredElements()) el.inert = open;
 
@@ -406,7 +577,7 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 		}
 
 		toggleEl.addEventListener('click', () => setOpen(!headerEl.classList.contains('is-open')));
-		closeBtn?.addEventListener('click', closeMenu);
+		scrim?.addEventListener('click', closeMenu);
 
 		// The panel only exists below the mobile breakpoint. If the window grows
 		// past it while open (rotation, resize), close it so the page isn't left
@@ -435,6 +606,23 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 				first.focus();
 			}
 		});
+
+		if (phoneHero) {
+			let pending = false;
+			const sync = () => {
+				if (pending) return;
+				pending = true;
+				requestAnimationFrame(() => {
+					syncOnPhoto();
+					pending = false;
+				});
+			};
+			window.addEventListener('scroll', sync, { passive: true });
+			phoneQuery.addEventListener('change', syncOnPhoto);
+			syncOnPhoto();
+			// Fades from the next frame on.
+			requestAnimationFrame(() => requestAnimationFrame(() => headerEl.classList.add('is-synced')));
+		}
 
 		// Overlay pages: solid after 40px of scroll. The bar never hides (§5.1),
 		// so it can't cover a focused element on its way back in.

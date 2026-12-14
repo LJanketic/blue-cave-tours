@@ -5,7 +5,12 @@ export const prerender = true;
  * Destination detail (spec §6.5, board 10): gallery, intro, highlights,
  * location, insider tips and the tours that visit; the "at a glance" aside
  * follows the main column on phones (D-24). No "best time" chart, "also
- * nearby" or weather (D-11, D-13).
+ * nearby" or weather on desktop (D-11, D-13).
+ *
+ * Phones (≤ 768 px) follow Compact 2.0 (board DestDetailCompactH, Dec 2026):
+ * the name above the photos, one photo + three thumbnails, About, highlight
+ * chips, Nearby tiles, numbered tips, a sideways row of tour cards and one
+ * "View tours" button. Same DOM; the phone-only blocks are hidden above 768 px.
  */
 import { pageTitle } from '../../config/site';
 import SiteLayout from '../../layouts/SiteLayout.astro';
@@ -17,6 +22,8 @@ import InfoTile from '../../components/ui/InfoTile.astro';
 import InfoTileGrid from '../../components/ui/InfoTileGrid.astro';
 import MapLink from '../../components/ui/MapLink.astro';
 import MobileActionBar from '../../components/ui/MobileActionBar.astro';
+import TourCardCompact from '../../components/ui/TourCardCompact.astro';
+import DestinationTileCompact from '../../components/ui/DestinationTileCompact.astro';
 import DestinationHighlights from '../../components/destination/DestinationHighlights.astro';
 import DestinationGlance from '../../components/destination/DestinationGlance.astro';
 import {
@@ -24,6 +31,7 @@ import {
 	getAllDestinations,
 	getDestinationGallery,
 	getDestinationPhoto,
+	getDestinationBySlug,
 	getDestinationsForTour,
 	getToursForDestination,
 } from '../../lib/destinations';
@@ -57,6 +65,24 @@ const tourCards = await Promise.all(
 );
 
 const shortName = destination.name.split('(')[0].trim();
+
+// Compact 2.0 eyebrow: the part of the region after "·" ("Vis archipelago").
+const eyebrow = destination.region.split('·').pop()?.trim() ?? destination.region;
+
+// Nearby (phones only): the nearby stops that have a page of their own.
+const nearbyTiles = await Promise.all(
+	destination.nearby
+		.map((stop) => getDestinationBySlug(stop.slug))
+		.filter((d): d is NonNullable<typeof d> => Boolean(d) && d!.slug !== destination.slug)
+		.map(async (d) => ({
+			href: `/destinations/${d.slug}/`,
+			name: d.name.split('(')[0].trim(),
+			sub: d.region.split('·').pop()?.trim(),
+			line: d.tagline,
+			tourCount: getToursForDestination(d.slug).length,
+			photo: await toCardPhoto(getDestinationPhoto(d), GALLERY_CARD_SIZE),
+		})),
+);
 
 // The gallery opens on the first real photo. Places without one (Trogir,
 // Korčula, Dubrovnik, Brač) get the icon placeholder, labelled as what it is:
@@ -102,14 +128,20 @@ const SHOW_BEST_SEASON = false;
 	ogImage={shareImage.src}
 	ogImageAlt={shareImage.alt}
 	jsonLd={jsonLd}
+	back={{ href: '/destinations/', label: 'Back to all destinations' }}
 >
 	<main id="main" class="dest">
 		<Breadcrumb items={[{ label: 'Destinations', href: '/destinations/' }, { label: destination.name }]} />
-		<ImageGallery client:visible photos={galleryPhotos} tags={galleryTags} />
+		<div class="dest__m-head" aria-hidden="true">
+			<p class="dest__m-eyebrow">{eyebrow}</p>
+			<p class="dest__m-title display">{shortName}</p>
+		</div>
+		<ImageGallery client:visible photos={galleryPhotos} tags={galleryTags} compact />
 
 		<div class="dest__layout">
 			<div class="dest__main">
 				<h1 class="dest__title">{destination.name}</h1>
+				<h2 class="dest__m-only dest__m-h display" id="about-heading">About</h2>
 				<p class="dest__intro">{destination.intro}</p>
 
 				<section class="dest__section" aria-labelledby="highlights-heading">
@@ -124,6 +156,27 @@ const SHOW_BEST_SEASON = false;
 						{destination.geo.map((fact) => <InfoTile label={fact.label}>{fact.value}</InfoTile>)}
 					</InfoTileGrid>
 				</section>
+
+				{
+					nearbyTiles.length > 0 && (
+						<section class="dest__section dest__m-only dest__nearby" aria-labelledby="nearby-heading">
+							<div class="dest__m-hrow">
+								<h2 class="dest__m-h display" id="nearby-heading">Nearby</h2>
+								<a class="dest__m-all" href="/destinations/">
+									All destinations
+									<i class="ti ti-arrow-right" aria-hidden="true" />
+								</a>
+							</div>
+							<ul class="dest__nearby-grid" role="list">
+								{nearbyTiles.slice(0, 2).map((tile) => (
+									<li>
+										<DestinationTileCompact {...tile} />
+									</li>
+								))}
+							</ul>
+						</section>
+					)
+				}
 
 				<section class="dest__section" aria-labelledby="tips-heading">
 					<SectionHeader variant="plain" title="Insider tips" id="tips-heading" />
@@ -143,6 +196,15 @@ const SHOW_BEST_SEASON = false;
 
 				<section class="dest__section" id="tours" aria-labelledby="tours-heading">
 					<SectionHeader variant="plain" title={toursHeading} id="tours-heading" />
+					<ul class="dest__tours-row" role="list">
+						{
+							tourCards.map((tour) => (
+								<li>
+									<TourCardCompact tour={tour} />
+								</li>
+							))
+						}
+					</ul>
 					<ul class="dest__tours" role="list">
 						{
 							tourCards.map((tour) => (
@@ -164,9 +226,7 @@ const SHOW_BEST_SEASON = false;
 			/>
 		</div>
 
-		<MobileActionBar target="tours" label="See tours">
-			<p><strong>{tours.length} {tours.length === 1 ? 'tour' : 'tours'}</strong> visit {shortName}</p>
-		</MobileActionBar>
+		<MobileActionBar target="tours" label="View tours" icon="arrow-down" compact />
 	</main>
 </SiteLayout>
 
@@ -261,6 +321,190 @@ const SHOW_BEST_SEASON = false;
 			.dest__layout {
 				grid-template-columns: minmax(0, 1fr);
 				row-gap: var(--detail-gap);
+			}
+		}
+		/* ---------- Compact 2.0, phones (board DestDetailCompactH) ---------- */
+		.dest__m-head,
+		.dest__m-only,
+		.dest__tours-row {
+			display: none;
+		}
+
+		@media (max-width: 768px) {
+			.dest {
+				padding-top: 6px;
+			}
+
+			.dest :global(.breadcrumb-nav),
+			.dest :global(.glance),
+			.dest__tours {
+				display: none;
+			}
+
+			.dest__m-head {
+				display: block;
+				padding: 0 0 var(--space-4);
+			}
+
+			.dest__m-eyebrow {
+				margin: 0 0 6px;
+				font-size: 11px;
+				font-weight: var(--font-weight-semibold);
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: var(--color-text-brand);
+			}
+
+			.dest__m-title {
+				margin: 0;
+				font-size: 34px;
+				line-height: 0.95;
+				color: var(--color-text-primary);
+			}
+
+			/* The real h1 stays for screen readers and search; the display name above shows it. */
+			.dest__title {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+			}
+
+			.dest__m-only {
+				display: block;
+			}
+
+			.dest__layout {
+				margin-top: 22px;
+			}
+
+			.dest__m-h,
+			.dest__section :global(.section-head-plain) {
+				margin: 0 0 var(--space-3);
+				font-family: var(--font-display);
+				font-size: 20px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				text-transform: uppercase;
+				color: var(--color-text-primary);
+			}
+
+			.dest__section :global(.section-head-plain) {
+				padding: 0;
+				border: 0;
+			}
+
+			.dest__intro {
+				margin-bottom: 0;
+				font-size: 15px;
+				line-height: 1.55;
+			}
+
+			/* Sections: a hairline between them, 24 px above and 32 px below the line. */
+			.dest__section {
+				margin: 32px 0 0;
+				padding-top: 24px;
+				border-top: 1px solid var(--color-border-tertiary);
+			}
+
+			.dest__m-hrow {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: var(--space-3);
+				margin-bottom: var(--space-3);
+			}
+
+			.dest__m-hrow .dest__m-h {
+				margin: 0;
+			}
+
+			.dest__m-all {
+				display: inline-flex;
+				align-items: center;
+				min-height: 44px;
+				gap: 4px;
+				font-size: var(--font-size-sm);
+				font-weight: var(--font-weight-semibold);
+				color: var(--color-text-brand);
+				text-decoration: none;
+				white-space: nowrap;
+			}
+
+			.dest__nearby-grid {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: var(--space-3);
+				margin: 0;
+				padding: 0;
+				list-style: none;
+			}
+
+			/* Numbered tips (board .dd-tips): a round number, no grey box. */
+			.dest__tips {
+				gap: var(--space-3);
+			}
+
+			.dest__tips li {
+				display: grid;
+				grid-template-columns: 28px 1fr;
+				align-items: start;
+				gap: var(--space-3);
+				padding: 0;
+				background: none;
+				font-size: var(--font-size-sm);
+				line-height: 1.45;
+			}
+
+			.dest__tip-num {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 28px;
+				height: 28px;
+				border-radius: 50%;
+				background: var(--color-background-info);
+				font-size: 13px;
+				font-weight: var(--font-weight-bold);
+				color: var(--color-text-brand);
+			}
+
+			/* Tours that go here: a sideways row, the next card peeking in. */
+			#tours {
+				margin-top: 40px;
+				padding-bottom: 48px;
+			}
+
+			.dest__tours-row {
+				display: flex;
+				gap: var(--space-3);
+				margin: 0 calc(-1 * var(--page-gutter));
+				padding: 0 var(--page-gutter);
+				overflow-x: auto;
+				list-style: none;
+				scroll-snap-type: x mandatory;
+				scroll-padding-inline: var(--page-gutter);
+				scrollbar-width: none;
+			}
+
+			.dest__tours-row::-webkit-scrollbar {
+				display: none;
+			}
+
+			.dest__tours-row > li {
+				display: flex;
+				flex: 0 0 152px;
+				scroll-snap-align: start;
+			}
+
+			.dest__tours-row > li > :global(*) {
+				flex: 1;
+			}
+
+			.dest__layout {
+				margin-bottom: 0;
 			}
 		}
 	}

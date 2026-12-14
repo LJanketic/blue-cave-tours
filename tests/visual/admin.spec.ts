@@ -30,7 +30,7 @@ async function signIn(page: Page) {
 /** Starts from exactly the sample data, in the test server's own stores. */
 async function loadSampleData(page: Page) {
 	await page.goto('/admin/tools/');
-	await page.locator('details.a-confirm summary').click();
+	await page.locator('details.a-confirm:has(input[value="clear-all"]) summary').click();
 	await page.locator('form:has(input[value="clear-all"]) button').click();
 	await page.waitForLoadState('networkidle');
 	await page.locator('form:has(input[value="load-sample"]) button').click();

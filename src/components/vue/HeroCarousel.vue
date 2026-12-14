@@ -62,9 +62,18 @@ let playRequested = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let swapTimer: ReturnType<typeof setTimeout> | undefined;
 
+// Compact 2.0 phones (≤ 768 px): the home page shows its own photo strip and keeps only this h1, so the
+// slides neither rotate nor load their photos there.
+const phone = ref(false);
+
 const count = computed(() => props.slides.length);
 const rotating = computed(
-	() => !reducedMotion.value && !userPaused.value && count.value > 1 && (playRequested || (!hovering.value && !focusWithin.value)),
+	() =>
+		!phone.value &&
+		!reducedMotion.value &&
+		!userPaused.value &&
+		count.value > 1 &&
+		(playRequested || (!hovering.value && !focusWithin.value)),
 );
 
 function schedule() {
@@ -146,11 +155,20 @@ function explore() {
 
 onMounted(() => {
 	reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const phoneQuery = window.matchMedia('(max-width: 768px)');
+	phone.value = phoneQuery.matches;
+	phoneQuery.addEventListener('change', (event) => {
+		phone.value = event.matches;
+		if (!event.matches) loaded.value = new Set([...loaded.value, (index.value + 1) % count.value]);
+		schedule();
+	});
 	hydrated.value = true;
 	// Slide 2's photo loads once the page has finished loading (it shows after
 	// 6s at the earliest); each later photo loads when the slide before it shows.
 	// Anything earlier competes with the first paint on slow connections.
-	const loadNext = () => (loaded.value = new Set([...loaded.value, 1 % count.value]));
+	const loadNext = () => {
+		if (!phone.value) loaded.value = new Set([...loaded.value, 1 % count.value]);
+	};
 	const afterLoad = () => ('requestIdleCallback' in window ? window.requestIdleCallback(loadNext, { timeout: 2000 }) : setTimeout(loadNext, 1000));
 	if (document.readyState === 'complete') afterLoad();
 	else window.addEventListener('load', afterLoad, { once: true });

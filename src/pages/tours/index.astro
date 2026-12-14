@@ -38,6 +38,7 @@ if (!heroPhoto?.src) throw new Error('Tours hero photo missing');
 	title={pageTitle('Speedboat & private tours from Split')}
 	description="Full catalog of boat tours and private experiences from Split: Blue Cave, islands, lagoon half-days, and custom days at sea."
 	solidNav={false}
+	compactHero
 	fontPreload
 	footerGap="var(--section-gap)"
 >
@@ -48,15 +49,23 @@ if (!heroPhoto?.src) throw new Error('Tours hero photo missing');
 			eyebrow="Split · Dalmatian coast"
 			title="Our tours"
 			lead="Group departures and private experiences, from half-day lagoon trips to full-day island hops."
+			compact
 		>
 			<TourFilters client:idle hasSunset={hasSunset} />
 		</PhotoHero>
+
+		<!-- Compact 2.0, phones: the filters move out of the hero into a row that sticks under the bar (same state). -->
+		<div class="tours-page__chips" data-sticky-top>
+			<TourFilters client:load hasSunset={hasSunset} />
+		</div>
+		<!-- The chips need JavaScript; without it the full list shows and the row would do nothing. -->
+		<noscript><style>.tours-page__chips { display: none !important; }</style></noscript>
 
 		<div class="tours-page__wrap">
 			<h2 class="sr-only">All tours</h2>
 			<ToursCatalog client:visible tours={cards} />
 
-			<section aria-labelledby="types-heading">
+			<section class="tours-page__types" aria-labelledby="types-heading">
 				<SectionHeader title="Group or private?" id="types-heading" />
 				<TypeCards cards={TYPE_CARDS} withCtas={false} />
 			</section>
@@ -75,6 +84,75 @@ if (!heroPhoto?.src) throw new Error('Tours hero photo missing');
 			max-width: var(--content-max);
 			margin: 0 auto;
 			padding: 0 var(--page-gutter);
+		}
+
+		.tours-page__chips {
+			display: none;
+		}
+
+		/* ---------- Compact 2.0, phones (no board: the destinations list's pattern) ---------- */
+		@media (max-width: 768px) {
+			.tours-page__chips {
+				position: sticky;
+				top: var(--site-header-height);
+				z-index: 40;
+				display: block;
+				padding: var(--space-2) var(--page-gutter) 14px;
+				background: var(--color-background-primary);
+				border-bottom: 1px solid var(--color-border-tertiary);
+			}
+
+			.tours-page__chips :global(.chip-group) {
+				flex-wrap: nowrap;
+				margin: 0 calc(-1 * var(--page-gutter));
+				padding: 2px var(--page-gutter);
+				overflow-x: auto;
+				scrollbar-width: none;
+			}
+
+			.tours-page__chips :global(.chip),
+			.tours-page__chips :global(.tour-filters__select) {
+				flex: 0 0 auto;
+				height: 36px;
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: var(--radius-pill);
+				background: var(--color-background-primary);
+				box-shadow: var(--shadow-chip);
+				backdrop-filter: none;
+				-webkit-backdrop-filter: none;
+				color: var(--color-text-primary);
+				font-size: var(--font-size-sm);
+				font-weight: var(--font-weight-medium);
+				white-space: nowrap;
+			}
+
+			.tours-page__chips :global(.chip) {
+				padding: 0 14px;
+			}
+
+			.tours-page__chips :global(.chip .ti) {
+				display: none;
+			}
+
+			.tours-page__chips :global(.chip[aria-pressed='true']) {
+				border-color: var(--color-background-brand);
+				background: var(--color-background-brand);
+				color: var(--color-text-on-image);
+			}
+
+			.tours-page__chips :global(.tour-filters__select:has(select:focus-visible)) {
+				outline-color: var(--color-focus-ring);
+				box-shadow: none;
+			}
+
+			.tours-page__wrap :global(.section-head) {
+				margin: var(--space-8) 0 var(--space-3);
+			}
+
+			.tours-page__wrap :global(.section-head__title) {
+				font-size: 20px;
+				line-height: 1;
+			}
 		}
 	}
 </style>

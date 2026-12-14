@@ -1,0 +1,192 @@
+---
+/**
+ * Compact 2.0 home tour tile (board MainCompactD .cx-tour): a 4:5 photo with
+ * the name, "duration · group or private" and the from-price on it, and an
+ * orange "Book" pill. The whole tile is one link. Phones only.
+ *
+ * The home chips filter by data-group / data-private. With "Private" chosen,
+ * tours that also run as groups show their private boat price when it's in
+ * src/config/private.ts, otherwise "Private on request" (no invented prices).
+ */
+import type { TourCardDTO } from '../../lib/cards';
+import { cardPhotoSrc } from '../../lib/cards';
+import { formatEuro, formatFromPrice } from '../../lib/price';
+
+type Props = { tour: TourCardDTO; privateBoatPrice?: number };
+
+const { tour, privateBoatPrice } = Astro.props;
+const hasGroup = tour.types.includes('group');
+const hasPrivate = tour.types.includes('private');
+const kind = hasGroup && hasPrivate ? 'Group or private' : hasPrivate ? 'Private' : 'Group tour';
+const unit = tour.priceUnit === 'boat' ? '/ boat' : '/ person';
+const both = hasGroup && hasPrivate;
+---
+
+<a
+	class="home-tile"
+	href={`/tours/${tour.slug}/`}
+	data-group={hasGroup ? '' : undefined}
+	data-private={hasPrivate ? '' : undefined}
+>
+	<span class="home-tile__img">
+		{tour.photo && <img src={cardPhotoSrc(tour.photo)} srcset={tour.photo.srcset} sizes="236px" alt={tour.photo.alt} loading="lazy" decoding="async" />}
+	</span>
+	{tour.badge && <span class:list={['home-tile__badge', tour.badge.label === 'Best seller' && 'is-best']}>{tour.badge.label}</span>}
+	<span class="home-tile__text">
+		<h3 class="home-tile__name">{tour.title}</h3>
+		<span class="home-tile__meta"><span class="sr-only">Duration: </span>{tour.durationShort} · {kind}</span>
+		<span class="home-tile__foot">
+			<span class:list={['home-tile__price', both && 'home-tile__price--group']}>
+				{
+					tour.fromPrice ? (
+						<>
+							from <b>{formatEuro(tour.fromPrice)}</b> {unit}
+						</>
+					) : (
+						<b>{formatFromPrice(null, tour.priceUnit)}</b>
+					)
+				}
+			</span>
+			{
+				both && (
+					<span class="home-tile__price home-tile__price--private">
+						{privateBoatPrice ? (
+							<>
+								from <b>{formatEuro(privateBoatPrice)}</b> / boat
+							</>
+						) : (
+							<b>Private on request</b>
+						)}
+					</span>
+				)
+			}
+			<span class="home-tile__book" aria-hidden="true">Book</span>
+		</span>
+		{tour.feeLabel && <span class="home-tile__fee">{tour.feeLabel}</span>}
+	</span>
+</a>
+
+<style>
+	@layer components {
+		.home-tile {
+			position: relative;
+			flex: 0 0 236px;
+			display: block;
+			aspect-ratio: 4 / 5;
+			overflow: hidden;
+			border-radius: var(--radius-xl);
+			background: var(--color-background-hero-fallback);
+			color: var(--color-text-on-image);
+			text-decoration: none;
+			scroll-snap-align: start;
+		}
+
+		.home-tile__img,
+		.home-tile__img img {
+			position: absolute;
+			inset: 0;
+			display: block;
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			object-position: 50% 92%;
+		}
+
+		.home-tile__img::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			background: var(--color-overlay-tile-compact);
+		}
+
+		.home-tile__badge {
+			position: absolute;
+			top: var(--space-2);
+			left: var(--space-2);
+			z-index: 1;
+			padding: 3px 7px;
+			border-radius: var(--radius-pill);
+			background: var(--color-surface-badge);
+			color: var(--color-text-primary);
+			font-size: 11px;
+			font-weight: var(--font-weight-semibold);
+			line-height: 1.2;
+		}
+
+		.home-tile__badge.is-best {
+			background: var(--color-background-brand);
+			color: var(--color-text-on-image);
+		}
+
+		.home-tile__text {
+			position: absolute;
+			left: 14px;
+			right: 12px;
+			bottom: 12px;
+			z-index: 1;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+
+		.home-tile__name {
+			margin: 0;
+			font-family: var(--font-display);
+			font-size: 20px;
+			font-weight: var(--font-weight-bold);
+			line-height: 1;
+			text-transform: uppercase;
+			color: var(--color-text-on-image);
+		}
+
+		.home-tile__meta,
+		.home-tile__fee {
+			font-size: 12px;
+			line-height: 1.3;
+			color: var(--color-text-on-image-soft);
+		}
+
+		.home-tile__foot {
+			display: flex;
+			align-items: center;
+			gap: var(--space-2);
+			margin-top: 6px;
+		}
+
+		.home-tile__price {
+			font-size: 12px;
+			color: var(--color-text-on-image-soft);
+		}
+
+		.home-tile__price b {
+			font-size: 17px;
+			font-weight: var(--font-weight-bold);
+			color: var(--color-text-on-image);
+		}
+
+		.home-tile__price--private {
+			display: none;
+		}
+
+		:global([data-home-filter='private']) .home-tile__price--group {
+			display: none;
+		}
+
+		:global([data-home-filter='private']) .home-tile__price--private {
+			display: inline;
+		}
+
+		.home-tile__book {
+			margin-left: auto;
+			display: inline-flex;
+			align-items: center;
+			height: 34px;
+			padding: 0 16px;
+			border-radius: var(--radius-pill);
+			background: var(--color-cta-on-image);
+			color: var(--color-text-on-image);
+			font-size: 13px;
+			font-weight: var(--font-weight-semibold);
+		}
+	}
+</style>

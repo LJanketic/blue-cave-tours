@@ -4,13 +4,15 @@ import { photoTextContrast } from './contrast';
 /*
  * Photo heroes (spec §6.2.1, §11.9): eyebrow and lead ≥ 4.5:1, the display
  * title ≥ 3:1, and the glass chips' labels ≥ 4.5:1, against the lightest
- * pixel behind them, at 390, 768, 1280 and 1920px.
+ * pixel behind them, at 1280 and 1920px.
  *   pnpm test:visual photo-hero-contrast --project=chromium
  */
 const PAGES = ['/tours/', '/destinations/', '/about/'];
 
+// Compact 2.0: at ≤ 768 px these heroes are a pale band with dark text and no photo (PhotoHero `compact`), so
+// they're checked by axe at phone width (tests/e2e/compact-2.spec.ts); only the desktop photo is measured here.
 for (const path of PAGES) {
-	for (const width of [390, 768, 1280, 1920]) {
+	for (const width of [1280, 1920]) {
 		test(`${path} hero text is readable at ${width}px`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(path);

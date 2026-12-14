@@ -5,17 +5,14 @@ import { photoTextContrast } from './contrast';
  * Homepage text on photos (spec §6.1.2): display titles ≥ 3:1, other text
  * (subtitles, the h1 overline) ≥ 4.5:1, against the lightest pixel behind
  * them, for every hero slide (the Blue Cave first, handoff H2) and the CTA
- * band, at 390, 768, 1280 and 1920px, and on short phones (375×667, 360×640:
- * the 580px minimum hero height, where the text block fills most of it).
+ * band, at 1280 and 1920px (phones: see the note above the viewports).
  *   pnpm test:visual home-contrast --project=chromium
  */
 test.describe.configure({ mode: 'serial' });
 
+// Compact 2.0: at ≤ 768 px the carousel isn't shown (its h1 stays, screen-reader only) and the CTA band is a pale
+// box without a photo. Phone text on photos (the tour and destination tiles) is in compact-2-photo-contrast.spec.ts.
 const viewports = [
-	{ width: 360, height: 640 },
-	{ width: 375, height: 667 },
-	{ width: 390, height: 844 },
-	{ width: 768, height: 844 },
 	{ width: 1280, height: 900 },
 	{ width: 1920, height: 900 },
 ];

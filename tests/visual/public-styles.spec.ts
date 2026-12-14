@@ -35,10 +35,14 @@ test('dump public pages\' computed styles', async ({ page }) => {
 				}
 				window.scrollTo(0, 0);
 			});
+			// Only islands that render a box: a client:visible island inside a container hidden at this width (Compact 2.0
+			// hides the desktop gallery on phones) never hydrates, by design. astro-island itself is display: contents.
+			const pending = () =>
+				[...document.querySelectorAll('astro-island[ssr]')].filter((el) => [...el.children].some((c) => c.getClientRects().length > 0));
 			await page
-				.waitForFunction(() => !document.querySelector('astro-island[ssr]'), undefined, { timeout: 10_000 })
+				.waitForFunction(`(${pending.toString()})().length === 0`, undefined, { timeout: 10_000 })
 				.catch(async () => {
-					const stuck = await page.locator('astro-island[ssr]').evaluateAll((els) => els.map((el) => el.getAttribute('component-url')));
+					const stuck = await page.evaluate(`(${pending.toString()})().map((el) => el.getAttribute('component-url'))`) as string[];
 					throw new Error(`${route} at ${width}px: islands never hydrated: ${stuck.join(', ')}`);
 				});
 			await page.evaluate(() => document.fonts.ready);

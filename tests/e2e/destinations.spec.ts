@@ -72,14 +72,38 @@ test.describe('phone', () => {
 		await page.goto('/destinations/hvar/');
 		const bar = page.locator('.mobile-action-bar');
 		await expect(bar).toBeVisible();
-		await bar.getByRole('link', { name: 'See tours' }).click();
+		await bar.getByRole('link', { name: 'View tours' }).click();
 		await expect(bar).toBeHidden();
 	});
 
-	test('the at-a-glance box follows the main column (D-24)', async ({ page }) => {
+	// Compact 2.0 (Dec 2026) drops the at-a-glance box on phones; desktop keeps it (D-24 there).
+	test('Compact 2.0: name above the photos, one h1, no at-a-glance box', async ({ page }) => {
 		await page.goto('/destinations/hvar/');
-		const mainBottom = await page.locator('.dest__main').evaluate((el) => el.getBoundingClientRect().bottom);
-		const asideTop = await page.locator('.glance').evaluate((el) => el.getBoundingClientRect().top);
-		expect(asideTop).toBeGreaterThan(mainBottom);
+		await expect(page.locator('.glance')).toBeHidden();
+		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+		const titleBottom = await page.locator('.dest__m-title').evaluate((el) => el.getBoundingClientRect().bottom);
+		const photoTop = await page.locator('.gallery-ui__hero').evaluate((el) => el.getBoundingClientRect().top);
+		expect(photoTop).toBeGreaterThan(titleBottom);
+		await expect(page.locator('.gallery-ui__thumbs li:visible')).toHaveCount(Math.min(3, await page.locator('.gallery-ui__thumbs li').count()));
 	});
+
+	test('Compact 2.0: nearby tiles link to other destinations; tours sit in a sideways row', async ({ page }) => {
+		await page.goto('/destinations/blue-cave/');
+		const nearby = page.getByRole('region', { name: 'Nearby' });
+		await expect(nearby.getByRole('link', { name: /Vis island/ })).toHaveAttribute('href', '/destinations/vis/');
+		const row = page.locator('.dest__tours-row');
+		await expect(row.getByRole('link', { name: /Five Islands/ })).toBeVisible();
+		await expect(page.locator('.dest__tours')).toBeHidden();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+	});
+});
+
+test('desktop keeps the at-a-glance box and the card grid, with no phone-only blocks', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/destinations/blue-cave/');
+	await expect(page.locator('.glance')).toBeVisible();
+	await expect(page.locator('.dest__tours')).toBeVisible();
+	await expect(page.locator('.dest__tours-row')).toBeHidden();
+	await expect(page.locator('.dest__nearby')).toBeHidden();
+	await expect(page.locator('.dest__m-head')).toBeHidden();
 });

@@ -4,6 +4,7 @@ import '../styles/global.css';
 import BaseLayout from './BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import FocusClear from '../components/ui/FocusClear.astro';
 
 type Props = {
 	title: string;
@@ -22,6 +23,12 @@ type Props = {
 	fontPreload?: boolean;
 	/** Space above the footer (spec §5.2), e.g. 'var(--section-gap)'. Default 0. */
 	footerGap?: string;
+	/** Phones: where the bar's back button goes. Default: home, on every page but home. */
+	back?: { href: string; label: string };
+	/** The page's PhotoHero is `compact`: on phones the bar has no photo behind it. */
+	compactHero?: boolean;
+	/** Phones open on a full-bleed photo ([data-phone-hero]): the bar floats over it (Compact 2.0 tour page). */
+	photoOnPhone?: boolean;
 };
 
 const {
@@ -36,7 +43,13 @@ const {
 	jsonLd,
 	fontPreload = false,
 	footerGap,
+	back,
+	compactHero = false,
+	photoOnPhone = false,
 } = Astro.props;
+
+const isHome = (Astro.url.pathname.replace(/\/+$/, '') || '/') === '/';
+const backLink = isHome ? undefined : (back ?? { href: '/', label: 'Back to home' });
 ---
 
 <BaseLayout
@@ -52,8 +65,9 @@ const {
 	<slot name="head" slot="head" />
 	<div class:list={['site-shell', checkout && 'site-shell--checkout']}>
 		<a class="skip-link" href="#main">Skip to content</a>
-		{!checkout && <Header solid={solidNav} />}
+		{!checkout && <Header solid={solidNav} back={backLink} compactHero={compactHero} photoOnPhone={photoOnPhone} />}
 		<slot />
 		{!checkout && <Footer gap={footerGap} />}
+		{!checkout && <FocusClear />}
 	</div>
 </BaseLayout>
