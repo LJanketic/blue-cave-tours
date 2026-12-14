@@ -1,6 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import { businessDate } from './bookings/dates';
 import { scopedName } from './bookings/store';
+import { mapLimit } from './map-limit';
 
 /**
  * Nightly backup: one JSON snapshot of the business data, in its own Blobs
@@ -65,19 +66,6 @@ export type Snapshot = {
 	stores: Record<string, Record<string, unknown>>;
 };
 
-/** `run` over every item, at most `limit` at a time, results in input order. */
-async function mapLimit<T, R>(items: T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
-	const results: R[] = new Array(items.length);
-	let next = 0;
-	const worker = async () => {
-		while (next < items.length) {
-			const index = next++;
-			results[index] = await run(items[index]);
-		}
-	};
-	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-	return results;
-}
 
 function slim(name: (typeof BACKUP_STORES)[number], value: unknown): unknown {
 	if (name !== 'outbox' || !value || typeof value !== 'object') return value;

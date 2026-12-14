@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { mapLimit } from '../map-limit';
 
 /**
  * Storage for bookings, contact enquiries and the email outbox, one Netlify
@@ -265,7 +266,71 @@ function memoryCollection<T extends { id: string }>(name: string): Collection<T>
 	};
 }
 
-function blobsCollection<T extends { id: string }>(name: string): Collection<T> | null {
+/** Reads of records a listing found, at most this many at once (all at once dropped connections at ~700). */
+export const LIST_READ_CONCURRENCY = 16;
+
+/**
+ * The store that keeps list snapshots: each listed collection's records with the etag
+ * each had when read, under the collection's name. Derived data: not backed up, and
+ * safe to delete at any time (the next listing reads every record again).
+ */
+export const LIST_CACHE_STORE = 'list-cache';
+
+type ListSnapshot<T> = { version: 1; entries: Record<string, { etag: string; record: T }> };
+
+function listCacheStore(): ReturnType<typeof getStore> | null {
+	try {
+		return getStore({ name: scopedName(LIST_CACHE_STORE), consistency: 'strong' });
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Every record in a Blobs store, as fresh as a plain read of each one, without reading
+ * each one. The listing (one request per 1,000 keys, strongly consistent) gives every
+ * record's current etag; a record whose etag matches the snapshot comes from the
+ * snapshot, every other one is read. A record read after the listing is at least as new
+ * as its listed etag; if it changed in between, the next listing shows a new etag and it
+ * is read again. So a snapshot can cost an extra read, never a stale record. Deleted
+ * records drop out because only listed keys are kept.
+ */
+async function listWithSnapshot<T>(name: string, store: ReturnType<typeof getStore>, cache: ReturnType<typeof getStore> | null): Promise<T[]> {
+	const [{ blobs }, snapshot] = await Promise.all([
+		store.list(),
+		cache
+			? (cache.get(name, { type: 'json' }) as Promise<ListSnapshot<T> | null>).catch((error) => {
+					console.warn(`[store] ${name}: list snapshot unreadable, reading every record`, error);
+					return null;
+				})
+			: Promise.resolve(null),
+	]);
+	const known = snapshot?.version === 1 ? snapshot.entries : {};
+	const entries: ListSnapshot<T>['entries'] = {};
+	const stale = blobs.filter(({ key, etag }) => {
+		const hit = known[key];
+		if (hit && etag && hit.etag === etag) {
+			entries[key] = hit;
+			return false;
+		}
+		return true;
+	});
+	await mapLimit(stale, LIST_READ_CONCURRENCY, async ({ key, etag }) => {
+		const record = (await store.get(key, { type: 'json' })) as T | null;
+		// No etag (never seen from Blobs): kept for this listing, and never matches the next one.
+		if (record !== null) entries[key] = { etag: etag ?? '', record };
+	});
+	const dropped = Object.keys(known).length + stale.length - Object.keys(entries).length;
+	if (cache && (stale.length > 0 || dropped > 0)) {
+		// Best effort: a lost or failed write only means more reads next time.
+		await cache.setJSON(name, { version: 1, entries } satisfies ListSnapshot<T>).catch((error) => {
+			console.warn(`[store] ${name}: list snapshot not saved`, error);
+		});
+	}
+	return blobs.map(({ key }) => entries[key]?.record).filter((record): record is T => record !== undefined && record !== null);
+}
+
+function blobsCollection<T extends { id: string }>(name: string, options: { snapshotList?: boolean } = {}): Collection<T> | null {
 	let store: ReturnType<typeof getStore>;
 	try {
 		store = getStore({ name: scopedName(name), consistency: 'strong' });
@@ -296,10 +361,8 @@ function blobsCollection<T extends { id: string }>(name: string): Collection<T> 
 				throw new Error(`[store] ${name}/${id}: too many concurrent writes`);
 			});
 		},
-		async list() {
-			const { blobs } = await store.list();
-			const records = await Promise.all(blobs.map(({ key }) => store.get(key, { type: 'json' })));
-			return records.filter((record): record is T => record !== null);
+		list() {
+			return listWithSnapshot<T>(name, store, options.snapshotList ? listCacheStore() : null);
 		},
 		async delete(id) {
 			await store.delete(id);
@@ -333,8 +396,8 @@ export function deployContext(): string | undefined {
 	return process.env.CONTEXT || import.meta.env?.CONTEXT || undefined;
 }
 
-function collection<T extends { id: string }>(name: string): Collection<T> {
-	return blobsCollection<T>(name) ?? memoryCollection<T>(name);
+function collection<T extends { id: string }>(name: string, options: { snapshotList?: boolean } = {}): Collection<T> {
+	return blobsCollection<T>(name, options) ?? memoryCollection<T>(name);
 }
 
 /**
@@ -369,8 +432,11 @@ function normalized<T extends { id: string }>(inner: Collection<T>, normalize: (
 	};
 }
 
-export const bookings = () => normalized(collection<Booking>('bookings'), normalizeBooking);
-export const enquiries = () => normalized(collection<Enquiry>('enquiries'), normalizeEnquiry);
+// Listed on every admin page, by the hourly jobs and the nightly sweep, and never trimmed (paid bookings stay
+// for accounting): their listings go through a snapshot (listWithSnapshot). The outbox isn't: its email bodies
+// would make the snapshot large, and only the Emails page and the nightly sweep list it.
+export const bookings = () => normalized(collection<Booking>('bookings', { snapshotList: true }), normalizeBooking);
+export const enquiries = () => normalized(collection<Enquiry>('enquiries', { snapshotList: true }), normalizeEnquiry);
 export const outbox = () => collection<OutboxEmail>('outbox');
 /** Small bookkeeping values, e.g. the day the retention sweep last ran. */
 export type MetaRecord = { id: string; value: string };

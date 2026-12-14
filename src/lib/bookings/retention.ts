@@ -86,6 +86,10 @@ export async function sweepPersonalData(now: Date = new Date()): Promise<{ booki
 			trimmedEmails++;
 		}
 	}
+	// The list snapshots (store.ts, listWithSnapshot) hold a copy of each booking and enquiry: list again so what
+	// was just deleted or blanked leaves them tonight, not at the next listing.
+	if (changedBookings > 0) await bookings().list();
+	if (removedEnquiries > 0) await enquiries().list();
 	return { bookings: changedBookings, enquiries: removedEnquiries, emails: trimmedEmails };
 }
 
