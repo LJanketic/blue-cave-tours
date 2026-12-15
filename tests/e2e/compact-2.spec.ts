@@ -63,6 +63,10 @@ test.describe('phone accessibility', () => {
 		test(`axe: ${route}`, async ({ page, browserName }) => {
 			test.skip(browserName !== 'chromium', 'axe runs once, in Chromium');
 			await page.goto(route);
+			// The phone arrival (PhoneMotion.astro) fades text in; check the settled page, not a mid-fade frame.
+			await page.waitForFunction(() =>
+				document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+			);
 			const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
 			const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
 			expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
@@ -86,24 +90,70 @@ test.describe('phone accessibility', () => {
 test.describe('phone: destinations list', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test('title on white, chips stick under the bar and filter the quiet cards', async ({ page }) => {
+	test('title on white, region chips stick under the bar and show one region', async ({ page }) => {
 		await page.goto('/destinations/');
 		await expect(page.getByRole('heading', { level: 1, name: 'Destinations' })).toBeVisible();
 		await expect(page.locator('.photo-hero__picture')).toBeHidden();
+		await expect(page.locator('.dest-results__grid')).toBeHidden();
 		const chips = page.locator('.destinations__chips');
 		await expect(chips).toBeVisible();
-		// Wait for the chips to hydrate before clicking.
-		await expect(chips.locator('astro-island')).not.toHaveAttribute('ssr', /.*/);
-		const cards = page.locator('.dest-results__compact > li');
-		const all = await cards.count();
-		expect(all).toBeGreaterThan(3);
-		// Sticks under the 56 px bar while the full list scrolls.
+		const sections = page.locator('[data-dest-section]');
+		expect(await sections.count()).toBe(5);
+		// Every destination shows once, in its region.
+		const cards = page.locator('.destinations-m .dq');
+		expect(await cards.count()).toBe(9);
+		// Sticks under the 56 px bar while the list scrolls.
 		await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }));
 		await expect.poll(() => chips.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(56);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-		await chips.getByRole('button', { name: 'Coastal towns' }).click();
-		await expect(chips.getByRole('button', { name: 'Coastal towns' })).toHaveAttribute('aria-pressed', 'true');
-		await expect.poll(() => cards.count()).toBeLessThan(all);
+		const hvar = chips.getByRole('button', { name: 'Hvar', exact: true });
+		await hvar.click();
+		await expect(hvar).toHaveAttribute('aria-pressed', 'true');
+		await expect(sections.filter({ visible: true })).toHaveCount(1);
+		await expect(page.locator('#dest-region-hvar')).toBeVisible();
+		// The list's top lands under the stuck chips.
+		await expect
+			.poll(() => page.locator('#dest-region-hvar').evaluate((el) => Math.round(el.getBoundingClientRect().top)), { timeout: 3000 })
+			.toBeLessThan(200);
+		await chips.getByRole('button', { name: 'All', exact: true }).click();
+		await expect(sections.filter({ visible: true })).toHaveCount(5);
+		await expect(page.getByRole('link', { name: 'Plan a private tour' })).toBeVisible();
+	});
+});
+
+test.describe('phone: motion', () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test('content below the first screen fades in as it scrolls in, and ends fully shown', async ({ page }) => {
+		await page.goto('/tours/blue-cave-hvar-5-islands/');
+		const faq = page.locator('.tour__section--faq');
+		await expect(faq).toHaveClass(/pm-rv/);
+		await faq.scrollIntoViewIfNeeded();
+		await expect(faq).not.toHaveClass(/pm-rv/, { timeout: 3000 });
+		expect(await faq.evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).transform])).toEqual(['1', 'none']);
+	});
+
+	test('Back fades to white, then goes to the list', async ({ page }) => {
+		await page.goto('/tours/blue-cave-hvar-5-islands/');
+		await page.locator('.site-header__back').click();
+		await expect(page.locator('html')).toHaveClass(/pm-leaving/);
+		await page.waitForURL('**/tours/');
+		await expect(page.locator('html')).not.toHaveClass(/pm-leaving/);
+	});
+
+	test('with reduced motion nothing is hidden and Back goes at once', async ({ browser }) => {
+		const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+		const page = await context.newPage();
+		await page.goto('/tours/blue-cave-hvar-5-islands/');
+		expect(await page.locator('.pm-rv').count()).toBe(0);
+		await page.locator('.site-header__back').click();
+		await page.waitForURL('**/tours/');
+		await context.close();
+	});
+
+	test('checkout has no phone motion', async ({ page }) => {
+		await page.goto('/book/blue-cave-hvar-5-islands/group/');
+		expect(await page.locator('.phone-leave, [data-reveal], [data-arrive]').count()).toBe(0);
 	});
 });
 

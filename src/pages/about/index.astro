@@ -56,7 +56,7 @@ const figures = ABOUT.trustStats.filter((stat) => stat.confirmed && stat.figure)
 	<main id="main">
 		<PhotoHero image={HERO_IMAGE.src} imagePosition="70% center" eyebrow={`Since ${FOUNDING_YEAR} · Split`} title="About us" lead={ABOUT.headline} compact />
 
-		<div class="about__m-intro">
+		<div class="about__m-intro" data-arrive="body">
 			<picture class="about__m-photo">
 				<source media="(min-width: 769px)" srcset={BLANK} />
 				<img src={phonePhoto.src} srcset={phonePhoto.srcSet.attribute} sizes="calc(100vw - 32px)" alt={HERO_IMAGE.alt} decoding="async" />
@@ -79,7 +79,7 @@ const figures = ABOUT.trustStats.filter((stat) => stat.confirmed && stat.figure)
 		{/* A single item reads as a stray line, not a band: shown from two. */}
 		{trustItems.length >= 2 && <TrustBand items={trustItems} id="about-stats" label="Hello Blue Cave in numbers" />}
 
-		<div class="about">
+		<div class="about" data-arrive="body" data-reveal>
 			<section class="about__section" aria-labelledby="intro-heading">
 				<SectionHeader variant="plain" title={ABOUT.headings.intro} id="intro-heading" />
 				<p class="about__text">{ABOUT.intro}</p>

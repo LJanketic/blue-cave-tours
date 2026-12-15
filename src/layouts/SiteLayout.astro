@@ -4,6 +4,7 @@ import '../styles/global.css';
 import BaseLayout from './BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import PhoneMotion from '../components/ui/PhoneMotion.astro';
 import FocusClear from '../components/ui/FocusClear.astro';
 
 type Props = {
@@ -69,5 +70,6 @@ const backLink = isHome ? undefined : (back ?? { href: '/', label: 'Back to home
 		<slot />
 		{!checkout && <Footer gap={footerGap} />}
 		{!checkout && <FocusClear />}
+		{!checkout && <PhoneMotion />}
 	</div>
 </BaseLayout>

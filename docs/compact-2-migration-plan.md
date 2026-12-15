@@ -359,3 +359,31 @@ Built on `feat/home-compact-full` off `main` 1fe718b. Phones only (≤ 768 px); 
 - the hint button's name and focus are fixed.
 
 **Still owed.** A real-phone check of the fold on iOS Safari. It waits for the scroll to rest; momentum scrolling can't be tested here.
+
+## 15 Dec 2026: remaining phone screens (branch feat/compact-2-phone-screens)
+
+Boards: DestinationsCompactD, TourCompactD, DestDetailCompactH, AboutCompact, FaqsCompact. Phones only (≤ 768 px). Desktop and /book/* are pixel-identical to main.
+
+- **Destinations list.** The region chips are the home page's regions (All, Close to Split, Brač, Hvar, Vis & Biševo, One-way south).
+  - They stick under the bar.
+  - Picking one shows that region and brings the list's top under the chips.
+  - Each region shows its boat time, worked out from the places' own "Travel time by boat" facts (`home-regions.ts`).
+  - The list ends with the "Build your own day" card (`HOME_PHONE.cta`).
+  - A place without a photo gets the blue gradient and its icon.
+  - An odd-sized region leads with one wide card.
+  - Left out: the board's "Popular" / "Most loved" badges, which aren't backed by data.
+- **Tour page.**
+  - The facts row and the booking card now span the column; before, they shrank to fit.
+  - The sticky bar shows "Private from €… / boat" under the group price.
+- **Motion** (`PhoneMotion.astro`). Phones only, none with reduced motion, never on checkout.
+  - Arrival: the tour photo pours in as a clip rather than a height change, so there is no layout shift; the destination photo and thumbnails settle in; the heading rises, then the content.
+  - Content below the first screen fades up as it scrolls in.
+  - Back fades to white; when the tour hero is on screen, the waves rise first.
+- **About and FAQ** already matched their boards; they only get the arrival motion.
+- Kept on purpose:
+  - our search-worded headings;
+  - "Book now";
+  - the FAQ's Call button (the board has WhatsApp);
+  - the full "Good to know" tiles;
+  - the tour FAQ's link below the list.
+- Still left out: the date strip and guest steppers, which wait for checkout prefill.

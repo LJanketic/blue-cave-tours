@@ -398,6 +398,8 @@
 	--z-header: 100;
 	--z-menu: 200;
 	--z-dialog: 300;
+	/* Phones: the white page that fades in when leaving by Back (PhoneMotion.astro). */
+	--z-leave: 400;
 
 	--duration-fast: 0.15s;
 	--duration-base: 0.3s;

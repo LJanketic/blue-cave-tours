@@ -1,0 +1,185 @@
+---
+/**
+ * Compact 2.0 motion on phones (boards TourCompactD, DestDetailCompactH,
+ * DestinationsCompactD, AboutCompact, FaqsCompact). Phones only, and none
+ * with "reduce motion". Transform and opacity only, so nothing shifts layout.
+ *
+ * - Arrival: `data-arrive="head"` rises in first, `data-arrive="body"` after
+ *   the hero has poured in (the boards' ctRise, .1 s and .55 s).
+ * - Reveal: the children of `data-reveal` that start below the screen fade up
+ *   as they scroll in (board .ct-body > *). What is on screen at load is
+ *   never hidden. A `display: contents` child counts as its own children.
+ * - Leaving by the bar's Back button: the page fades to white, then goes
+ *   (board .ct-leave-ov; 480 ms with the sea rise, 300 ms without).
+ *
+ * Not on checkout (SiteLayout leaves it out there).
+ */
+---
+
+<div class="phone-leave" aria-hidden="true"></div>
+
+<script>
+	const phone = window.matchMedia('(max-width: 768px)');
+	const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+	const moving = () => phone.matches && !calm.matches;
+
+	// Reveal on scroll.
+	if (moving() && 'IntersectionObserver' in window) {
+		const items: HTMLElement[] = [];
+		const add = (el: Element) => {
+			if (!(el instanceof HTMLElement)) return;
+			const style = getComputedStyle(el);
+			if (style.display === 'contents') {
+				for (const child of el.children) add(child);
+				return;
+			}
+			if (style.display === 'none' || style.position === 'fixed' || style.position === 'sticky') return;
+			// Only what starts below the screen; the first screen shows at once.
+			if (el.getBoundingClientRect().top < window.innerHeight) return;
+			items.push(el);
+		};
+		for (const box of document.querySelectorAll('[data-reveal]')) for (const child of box.children) add(child);
+
+		const done = (el: HTMLElement) => {
+			el.classList.remove('pm-rv', 'pm-rv-in');
+			el.style.transitionDelay = '';
+		};
+		const io = new IntersectionObserver(
+			(entries) => {
+				let k = 0;
+				for (const entry of entries) {
+					if (!entry.isIntersecting) continue;
+					const el = entry.target as HTMLElement;
+					io.unobserve(el);
+					el.style.transitionDelay = `${(k++ * 0.08).toFixed(2)}s`;
+					el.classList.add('pm-rv-in');
+					// Back to no transform at all once in, so nothing inside keeps a transformed ancestor.
+					const end = (event: TransitionEvent) => {
+						if (event.target !== el || event.propertyName !== 'transform') return;
+						el.removeEventListener('transitionend', end);
+						done(el);
+					};
+					el.addEventListener('transitionend', end);
+					window.setTimeout(() => done(el), 1500);
+				}
+			},
+			{ rootMargin: '0px 0px -8% 0px', threshold: 0.05 },
+		);
+		for (const el of items) {
+			el.classList.add('pm-rv');
+			io.observe(el);
+		}
+		// A jump (an anchor, find in page, printing) must never leave anything hidden.
+		const showAll = () => {
+			for (const el of items) {
+				io.unobserve(el);
+				done(el);
+			}
+		};
+		window.addEventListener('beforeprint', showAll);
+		window.addEventListener('hashchange', showAll);
+	}
+
+	// Leaving by Back.
+	const root = document.documentElement;
+	document.addEventListener('click', (event) => {
+		const link = (event.target as Element | null)?.closest?.('a.site-header__back');
+		if (!(link instanceof HTMLAnchorElement) || !moving()) return;
+		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		const hero = document.querySelector('[data-phone-hero]');
+		const sea = hero instanceof HTMLElement && hero.getBoundingClientRect().bottom > 80;
+		root.classList.add(sea ? 'pm-leave-sea' : 'pm-leave-fade');
+		requestAnimationFrame(() => root.classList.add('pm-leaving'));
+		window.setTimeout(() => window.location.assign(link.href), sea ? 480 : 300);
+	});
+	// Coming back from the browser's cache: no white page.
+	window.addEventListener('pageshow', () => root.classList.remove('pm-leaving', 'pm-leave-sea', 'pm-leave-fade'));
+</script>
+
+<style is:global>
+	@layer components {
+		.phone-leave {
+			display: none;
+		}
+
+		@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+			[data-arrive='head'] {
+				animation: pm-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s backwards;
+			}
+
+			[data-arrive='body'] {
+				animation: pm-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.55s backwards;
+			}
+
+			.pm-rv {
+				opacity: 0;
+				transform: translateY(18px);
+				transition:
+					opacity 0.6s ease,
+					transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
+			}
+
+			.pm-rv.pm-rv-in {
+				opacity: 1;
+				transform: none;
+			}
+
+			.phone-leave {
+				position: fixed;
+				inset: 0;
+				z-index: var(--z-leave);
+				display: block;
+				background: var(--color-background-primary);
+				opacity: 0;
+				pointer-events: none;
+				transition: opacity 0.3s ease;
+			}
+
+			.pm-leaving .phone-leave {
+				opacity: 1;
+				pointer-events: auto;
+			}
+
+			/* With the hero on screen the sea rises over it first, then the white settles. */
+			.pm-leave-sea .phone-leave {
+				transition: opacity 0.25s ease 0.22s;
+			}
+
+			.pm-leave-sea [data-phone-hero] .sea-waves {
+				transform: translateY(-420px);
+				transition: transform 0.45s cubic-bezier(0.5, 0, 0.25, 1);
+			}
+
+			/* The white the waves pull up behind them (clipped by the hero until it rises). */
+			.pm-leave-sea [data-phone-hero] .sea-waves::after {
+				content: '';
+				position: absolute;
+				top: calc(100% - 4px);
+				right: 0;
+				left: 0;
+				height: 520px;
+				background: var(--color-background-primary);
+			}
+		}
+
+		@keyframes pm-rise {
+			from {
+				opacity: 0;
+				transform: translateY(16px);
+			}
+
+			to {
+				opacity: 1;
+				transform: none;
+			}
+		}
+
+		@media print {
+			.pm-rv {
+				opacity: 1 !important;
+				transform: none !important;
+			}
+		}
+	}
+</style>

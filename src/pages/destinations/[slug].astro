@@ -132,13 +132,13 @@ const SHOW_BEST_SEASON = false;
 >
 	<main id="main" class="dest">
 		<Breadcrumb items={[{ label: 'Destinations', href: '/destinations/' }, { label: destination.name }]} />
-		<div class="dest__m-head" aria-hidden="true">
+		<div class="dest__m-head" aria-hidden="true" data-arrive="head">
 			<p class="dest__m-eyebrow">{eyebrow}</p>
 			<p class="dest__m-title display">{shortName}</p>
 		</div>
 		<ImageGallery client:visible photos={galleryPhotos} tags={galleryTags} compact />
 
-		<div class="dest__layout">
+		<div class="dest__layout" data-arrive="body" data-reveal>
 			<div class="dest__main">
 				<h1 class="dest__title">{destination.name}</h1>
 				<h2 class="dest__m-only dest__m-h display" id="about-heading">About</h2>
