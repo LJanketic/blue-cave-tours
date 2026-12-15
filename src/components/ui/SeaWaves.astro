@@ -5,12 +5,20 @@
  * into the page. Decorative. Sits at the bottom of a positioned parent; still
  * when the system asks for reduced motion.
  */
+type Props = {
+	/** A third, fainter wave behind the other two (the home strip, board MainCompactD). */
+	far?: boolean;
+};
+
+const { far = false } = Astro.props;
 // Paths from the board; each is two periods wide so the loop is seamless.
+const WAVE_FAR = 'M0,30 C240,12 480,12 720,30 C960,48 1200,48 1440,30 C1680,12 1920,12 2160,30 C2400,48 2640,48 2880,30 L2880,81.4 L0,81.4 Z';
 const WAVE_BACK = 'M0,22 C240,40 480,40 720,22 C960,4 1200,4 1440,22 C1680,40 1920,40 2160,22 C2400,4 2640,4 2880,22 L2880,70.7 L0,70.7 Z';
 const WAVE_FRONT = 'M0,30 C240,12 480,12 720,30 C960,48 1200,48 1440,30 C1680,12 1920,12 2160,30 C2400,48 2640,48 2880,30 L2880,60 L0,60 Z';
 ---
 
 <div class="sea-waves" aria-hidden="true">
+	{far && <svg class="sea-waves__wave sea-waves__wave--far" viewBox="0 0 2880 81.4" preserveAspectRatio="none"><path d={WAVE_FAR}></path></svg>}
 	<svg class="sea-waves__wave sea-waves__wave--back" viewBox="0 0 2880 70.7" preserveAspectRatio="none"><path d={WAVE_BACK}></path></svg>
 	<svg class="sea-waves__wave sea-waves__wave--front" viewBox="0 0 2880 60" preserveAspectRatio="none"><path d={WAVE_FRONT}></path></svg>
 </div>
@@ -43,6 +51,14 @@ const WAVE_FRONT = 'M0,30 C240,12 480,12 720,30 C960,48 1200,48 1440,30 C1680,12
 			opacity: 0.6;
 			animation: sea-waves-drift 15s linear infinite;
 			animation-delay: -4s;
+		}
+
+		.sea-waves__wave--far {
+			height: 76px;
+			fill: var(--color-text-on-image);
+			opacity: 0.28;
+			animation: sea-waves-drift 18s linear infinite;
+			animation-delay: -11s;
 		}
 
 		.sea-waves__wave--front {

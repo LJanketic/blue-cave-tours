@@ -19,18 +19,20 @@ import SectionHeader from '../components/ui/SectionHeader.astro';
 import PillLink from '../components/ui/PillLink.astro';
 import CtaBand from '../components/ui/CtaBand.astro';
 import Button from '../components/ui/Button.astro';
-import { getSliderTours, getTourCardPhoto, getAllTours } from '../lib/tours';
-import { getAllDestinations, getDestinationPhoto, getDestinationsForTour, getToursForDestination } from '../lib/destinations';
+import { getSliderTours, getTourCardPhoto, getAllTours, getTourBySlug } from '../lib/tours';
+import { getAllDestinations, getDestinationBySlug, getDestinationPhoto, getDestinationsForTour, getToursForDestination } from '../lib/destinations';
 import { toTourCardDTO } from '../lib/cards';
 import { FAQ_ITEMS } from '../data/faq';
 import { HERO_IMAGE } from '../data/hero-image';
 import { firstPhotoForDestination } from '../data/destination-photos';
 import { GALLERY_CARD_SIZE, toCardPhoto, type PhotoRef } from '../data/tour-photos';
 import { REVIEWS } from '../data/reviews';
-import { CTA_BAND, DESTINATIONS_INTRO, HERO_CTAS, HERO_OVERLINE, HERO_SLIDES, HOW_IT_WORKS, TRUST_ITEMS, TYPE_CARDS } from '../data/marketing';
+import { CTA_BAND, DESTINATIONS_INTRO, HERO_CTAS, HERO_OVERLINE, HERO_SLIDES, HOME_PHONE, HOW_IT_WORKS, TRUST_ITEMS, TYPE_CARDS } from '../data/marketing';
+import { HOME_REGIONS, TRAVEL_TIME_LABEL, travelTimeRange } from '../data/home-regions';
 import { organizationJsonLd, websiteJsonLd } from '../lib/seo';
 import TourTileCompact from '../components/home/TourTileCompact.astro';
 import SeaWaves from '../components/ui/SeaWaves.astro';
+import HomeIntro from '../components/home/HomeIntro.astro';
 import { PRIVATE_TOURS } from '../config/private';
 import { charterUrl } from '../config/routes';
 
@@ -92,22 +94,68 @@ const bento = getAllDestinations()
 const tourNames = Object.fromEntries(getAllTours().map((t) => [t.slug, t.title]));
 
 /*
- * Phones (≤ 768 px) follow Compact 2.0 (board MainCompactD, Dec 2026): a short
- * photo strip with waves, the h1 on white, sticky All / Group / Private chips,
- * a row of destinations and a row of tour tiles with a "build your own" tile,
- * then How it works, reviews (when ready), the FAQ and the CTA box. The
- * desktop carousel, trust band, bento and type cards are hidden there. The
- * board's distance rows, transfers and stats aren't ours, so they're left out.
- * The strip reuses the first slide's photo, which is already preloaded.
+ * Phones (≤ 768 px) follow Compact 2.0 (board MainCompactD, Dec 2026). The
+ * first visit of a session opens on a full-screen photo (HomeIntro) that
+ * settles into a 200 px strip with three waves; then the band, sticky
+ * All / Group / Private chips joined to the bar, destinations, the tour row
+ * with "Build your own", the rows by distance from Split, How it works,
+ * reviews (when ready), the "build your own day" box and the FAQ. The desktop
+ * carousel, trust band, bento and type cards are hidden there. The board's
+ * transfers, review stats and language picker aren't ours, so they're left
+ * out; its times are replaced by the catalog's (src/data/home-regions.ts).
+ * The strip's photo is the boat from above (the board's drone shot).
  */
-const [heroPlace, heroLine] = HERO_OVERLINE.split(' · ');
 const phoneDestinations = await Promise.all(
 	bento.map(async ({ destination, image }) => {
 		const thumb = image ? await getImage({ src: image, widths: [100, 200, 300], format: 'webp', quality: 70 }) : null;
-		return { slug: destination.slug, name: destination.name, tagline: destination.tagline, thumb };
+		return { slug: destination.slug, name: destination.name, tagline: destination.tagline, icon: destination.icon, thumb };
 	}),
 );
 const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slug]?.boat.low;
+
+const strip = await getImage({ src: HERO_IMAGE.src, widths: [640, 1280, 1920], format: 'webp', quality: 70 });
+// The opening fills a phone screen (about 1,500 css px of the photo's width): the largest size, one file.
+const introImage = strip.srcSet.values.find((v) => v.descriptor === '1920w')?.url ?? strip.src;
+
+const cardBySlug = new Map(popularTours.map((tour) => [tour.slug, tour]));
+const kindsLabel = (group: boolean, priv: boolean): string => (group && priv ? 'Group or private' : priv ? 'Private' : 'Group');
+const phoneRegions = await Promise.all(
+	HOME_REGIONS.map(async (region) => {
+		const range =
+			region.time === 'travel'
+				? travelTimeRange(region.destinations.flatMap((slug) => getDestinationBySlug(slug)?.geo.filter((g) => g.label === TRAVEL_TIME_LABEL).map((g) => g.value) ?? []))
+				: null;
+		const time = region.time === 'travel' ? (range ? `${range} by boat` : null) : region.time.label;
+		const tours = region.tours.flatMap((slug) => {
+			const card = cardBySlug.get(slug);
+			return card && getTourBySlug(slug) ? [card] : [];
+		});
+		const places = await Promise.all(
+			region.destinations.flatMap((slug) => {
+				const destination = getDestinationBySlug(slug);
+				if (!destination) return [];
+				return [
+					(async () => {
+						const types = new Set(getToursForDestination(slug).flatMap((t) => t.types));
+						const photo = getDestinationPhoto(destination).src;
+						const img = photo ? await getImage({ src: photo, widths: [200, 400, 600], format: 'webp', quality: 70 }) : null;
+						return {
+							slug,
+							name: destination.name,
+							icon: destination.icon,
+							where: destination.region.split(' · ').pop() ?? '',
+							kinds: kindsLabel(types.has('group'), types.has('private')),
+							group: types.has('group'),
+							private: types.has('private'),
+							img,
+						};
+					})(),
+				];
+			}),
+		);
+		return { id: region.id, title: region.title, time, tours, places };
+	}),
+);
 ---
 
 <SiteLayout title={HOME_PAGE_TITLE} description={SITE_DEFAULT_DESCRIPTION} solidNav={false} jsonLd={jsonLd} fontPreload>
@@ -120,67 +168,158 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 		imagesrcset={lcp.srcset}
 		imagesizes="100vw"
 		fetchpriority="high"
+		media="(min-width: 769px)"
 	/>
+	<link
+		slot="head"
+		rel="preload"
+		as="image"
+		href={strip.src}
+		type="image/webp"
+		imagesrcset={strip.srcSet.attribute}
+		imagesizes="100vw"
+		fetchpriority="high"
+		media="(max-width: 768px)"
+	/>
+	{/* Before the first paint: the phone opening (first visit of the session) or the fade-in from white (later ones). See HomeIntro. */}
+	<script is:inline slot="head" define:vars={{ introImage }}>
+		(function () {
+			try {
+				var d = document.documentElement;
+				// The chips work with JavaScript: show them from the first paint, so they don't push the rows down later.
+				d.classList.add('hm-js');
+				if (!matchMedia('(max-width: 768px)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+				if (sessionStorage.getItem('hbcIntroSeen') === '1') d.classList.add('hm-arrive');
+				// Not over a link to a place on the page (the opening would scroll it away), nor for automated browsers.
+				else if (!navigator.webdriver && !location.hash) {
+					d.classList.add('hm-intro-on');
+					// The opening's full-screen photo is the first thing seen: fetch it first.
+					var link = document.createElement('link');
+					link.rel = 'preload';
+					link.as = 'image';
+					link.href = introImage;
+					link.setAttribute('fetchpriority', 'high');
+					document.head.appendChild(link);
+				}
+			} catch (e) {}
+		})();
+	</script>
 	<main id="main" class="home">
 		<div class="home__desktop-hero">
 			<HeroCarousel client:load heading={HERO_OVERLINE} slides={heroSlides} ctas={HERO_CTAS} scrollTarget="trust" />
 		</div>
 
+		<HomeIntro image={{ src: strip.src, srcset: strip.srcSet.attribute }} overline={HOME_PHONE.introOverline} lines={HOME_PHONE.introLines} place={HOME_PHONE.introPlace} />
 		<div class="home-m" data-home-filter="all">
-			<div class="home-m__strip">
-				<img src={lcp.src} srcset={lcp.srcset} sizes="100vw" alt="" fetchpriority="high" decoding="async" />
-				<p class="home-m__strip-title display" aria-hidden="true">Hello<br />Blue Cave</p>
-				<SeaWaves />
+			<div class="home-m__strip" data-home-strip data-header-solid-after="90">
+				<span class="home-m__photo"><img src={strip.src} srcset={strip.srcSet.attribute} sizes="100vw" alt="" fetchpriority="high" decoding="async" /></span>
+				<span class="home-m__depth" aria-hidden="true"></span>
+				<p class="home-m__strip-title display" aria-hidden="true">{HOME_PHONE.introLines.map((line) => <span>{line}</span>)}</p>
+				<SeaWaves far />
 			</div>
 			{/* The page's one h1 stays in the carousel (visually hidden here); this is how it looks on phones. */}
-			<p class="home-m__title" aria-hidden="true">
-				<span class="home-m__eyebrow">{heroLine ?? ''}</span>
-				<span class="home-m__h display">{heroPlace}</span>
+			<p class="home-m__title" aria-hidden="true" data-home-band>
+				<span class="home-m__eyebrow">{HOME_PHONE.eyebrow}</span>
+				<span class="home-m__h display">{HOME_PHONE.title}</span>
 			</p>
-			<div class="home-m__chips" role="group" aria-label="Show tours" data-home-chips data-sticky-top hidden>
-				<button type="button" class="home-m__chip" data-filter="all" aria-pressed="true">All</button>
+			<div class="home-m__chips" role="group" aria-label="Show tours" data-home-chips data-sticky-top>
+				<button type="button" class="home-m__chip" data-filter="all" aria-pressed="true"><i class="ti ti-anchor" aria-hidden="true"></i>All</button>
 				<button type="button" class="home-m__chip" data-filter="group" aria-pressed="false"><i class="ti ti-users" aria-hidden="true"></i>Group</button>
 				<button type="button" class="home-m__chip" data-filter="private" aria-pressed="false"><i class="ti ti-crown" aria-hidden="true"></i>Private</button>
 			</div>
 
-			<section class="home-m__sec home-m__sec--dest" aria-labelledby="m-dest-heading">
-				<div class="home-m__head">
-					<h2 id="m-dest-heading" class="home-m__h2">Destinations</h2>
-					<a class="home-m__all" href="/destinations/" aria-label="All destinations"><i class="ti ti-arrow-right" aria-hidden="true"></i></a>
-				</div>
-				<ul class="home-m__row" role="list">
-					{
-						phoneDestinations.map((d) => (
-							<li>
-								<a class="home-m__place" href={`/destinations/${d.slug}/`}>
-									<span class="home-m__place-img">
-										{d.thumb && <img src={d.thumb.src} srcset={d.thumb.srcSet.attribute} sizes="100px" alt="" loading="lazy" decoding="async" />}
-									</span>
-									<span class="home-m__place-name">{d.name}</span>
-									<span class="home-m__place-desc">{d.tagline}</span>
-								</a>
-							</li>
-						))
-					}
-				</ul>
-			</section>
+			<div class="home-m__results" data-home-results>
+				<section class="home-m__sec home-m__sec--first home-m__sec--dest" aria-labelledby="m-dest-heading">
+					<div class="home-m__head">
+						<h2 id="m-dest-heading" class="home-m__h2">Destinations for you</h2>
+						<a class="home-m__all" href="/destinations/" aria-label="All destinations"><i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+					</div>
+					<ul class="home-m__row" role="list">
+						{
+							phoneDestinations.map((d) => (
+								<li>
+									<a class="home-m__place" href={`/destinations/${d.slug}/`}>
+										<span class="home-m__place-img">
+											{d.thumb ? (
+												<img src={d.thumb.src} srcset={d.thumb.srcSet.attribute} sizes="100px" alt="" loading="lazy" decoding="async" />
+											) : (
+												<i class={`ti ti-${d.icon} home-m__spot-icon`} aria-hidden="true" />
+											)}
+										</span>
+										<span class="home-m__place-name">{d.name}</span>
+										<span class="home-m__place-desc">{d.tagline}</span>
+									</a>
+								</li>
+							))
+						}
+					</ul>
+				</section>
 
-			<section class="home-m__sec" aria-labelledby="m-tours-heading">
-				<div class="home-m__head">
-					<h2 id="m-tours-heading" class="home-m__h2" data-tours-heading>Our tours</h2>
-					<a class="home-m__all" href="/tours/" aria-label="All tours"><i class="ti ti-arrow-right" aria-hidden="true"></i></a>
-				</div>
-				<div class="home-m__row home-m__row--tours">
-					{popularTours.map((tour) => <TourTileCompact tour={tour} privateBoatPrice={privateBoatPrice(tour.slug)} />)}
-					<a class="home-m__own" href={charterUrl()} data-private>
-						<span class="home-m__own-badge">Private</span>
-						<i class="ti ti-crown home-m__own-icon" aria-hidden="true"></i>
-						<span class="home-m__own-title display">Build<br />your<br />own</span>
-						<span class="home-m__own-sub">Your route · your pace</span>
-						<span class="home-m__own-foot"><span>Ask for a quote</span><span class="home-m__own-btn" aria-hidden="true">Plan</span></span>
-					</a>
-				</div>
-			</section>
+				<section class="home-m__sec home-m__sec--tours" aria-labelledby="m-tours-heading">
+					<div class="home-m__head">
+						<h2 id="m-tours-heading" class="home-m__h2" data-tours-heading>Our tours</h2>
+						<a class="home-m__all" href="/tours/" aria-label="All tours"><i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+					</div>
+					<div class="home-m__row home-m__row--tours">
+						{popularTours.map((tour) => <TourTileCompact tour={tour} privateBoatPrice={privateBoatPrice(tour.slug)} />)}
+						<a class="home-m__own" href={charterUrl()} data-private>
+							<span class="home-m__own-badge">Private</span>
+							<i class="ti ti-crown home-m__own-icon" aria-hidden="true"></i>
+							<span class="home-m__own-title display">Build<br />your<br />own</span>
+							<span class="home-m__own-sub">Your route · your pace</span>
+							<span class="home-m__own-foot"><span>Ask for a quote</span><span class="home-m__own-btn" aria-hidden="true">Plan</span></span>
+						</a>
+					</div>
+				</section>
+
+				{
+					phoneRegions.map((region) => (
+						<section class="home-m__sec home-m__sec--region" aria-labelledby={`m-region-${region.id}`} data-home-region>
+							<div class="home-m__head home-m__head--region">
+								<h2 id={`m-region-${region.id}`} class="home-m__h2">{region.title}</h2>
+								{region.time && (
+									<span class="home-m__time">
+										<span class="home-m__dot" aria-hidden="true">•</span>
+										{region.time}
+									</span>
+								)}
+							</div>
+							<div class="home-m__row home-m__row--tours">
+								{region.tours.map((tour) => <TourTileCompact tour={tour} privateBoatPrice={privateBoatPrice(tour.slug)} />)}
+								{region.places.map((place) => (
+									<a class="home-m__spot" href={`/destinations/${place.slug}/`} data-group={place.group ? '' : undefined} data-private={place.private ? '' : undefined}>
+										<span class="home-m__spot-img">
+											{place.img ? (
+												<img src={place.img.src} srcset={place.img.srcSet.attribute} sizes="200px" alt="" loading="lazy" decoding="async" />
+											) : (
+												<i class={`ti ti-${place.icon} home-m__spot-icon`} aria-hidden="true" />
+											)}
+										</span>
+										<span class="home-m__spot-name">{place.name}</span>
+										<span class="home-m__spot-desc">{place.where} · {place.kinds}</span>
+									</a>
+								))}
+							</div>
+						</section>
+					))
+				}
+
+				<section class="home-m__sec" aria-labelledby="m-how-heading">
+					<div class="home-m__head">
+						<h2 id="m-how-heading" class="home-m__h2">How it works</h2>
+					</div>
+					<ol class="home-m__how" role="list">
+						{
+							HOME_PHONE.steps.map((label, i) => (
+								<li class="home-m__how-i">
+									<span class="home-m__how-n display" aria-hidden="true">{i + 1}</span>
+									<span class="home-m__how-l">{label}</span>
+								</li>
+							))
+						}
+					</ol>
+				</section>
+			</div>
 		</div>
 		<div class="home__desktop-only">
 			<TrustBand items={TRUST_ITEMS} id="trust" />
@@ -221,21 +360,34 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				<TypeCards cards={TYPE_CARDS} />
 			</section>
 
-			<section class="home__how" aria-labelledby="how-heading">
+			<section class="home__how home__desktop-only" aria-labelledby="how-heading">
 				<SectionHeader title="How it works" id="how-heading" />
 				<HowItWorks steps={HOW_IT_WORKS} />
 			</section>
 
 			<GuestReviews reviews={REVIEWS} tourNames={tourNames} />
 
-			<section class="home__faq" aria-labelledby="faq-heading">
-				<SectionHeader title="Common questions" id="faq-heading">
-					<PillLink href="/faq/" ghost slot="actions">All FAQs</PillLink>
-				</SectionHeader>
+			<section class="home-m__cta" aria-labelledby="m-cta-heading">
+				<p class="home-m__cta-k">{HOME_PHONE.cta.kicker}</p>
+				<h2 id="m-cta-heading" class="home-m__cta-h display">{HOME_PHONE.cta.heading}</h2>
+				<p class="home-m__cta-s">{HOME_PHONE.cta.text}</p>
+				<a class="home-m__cta-btn" href={charterUrl()}>{HOME_PHONE.cta.label}</a>
+			</section>
+
+			<section class="home__faq" aria-label="Frequently asked questions">
+				<div class="home__faq-desktop">
+					<SectionHeader title="Common questions" id="faq-heading">
+						<PillLink href="/faq/" ghost slot="actions">All FAQs</PillLink>
+					</SectionHeader>
+				</div>
+				<div class="home-m__faq-head">
+					<h2 id="m-faq-heading" class="home-m__faq-title display">FAQs</h2>
+					<a class="home-m__faq-all" href="/faq/">All FAQs<i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+				</div>
 				<FAQAccordion client:idle items={faqPreview} idPrefix="home-faq" />
 			</section>
 
-			<div class="home__cta">
+			<div class="home__cta home__desktop-only">
 				<CtaBand variant="photo" heading={CTA_BAND.heading} text={CTA_BAND.text} image={CTA_PHOTO.src} imagePosition="center 60%">
 					<Button variant="on-image" size="md" href={CTA_BAND.primary.href}>{CTA_BAND.primary.label}</Button>
 					<Button variant="on-image-ghost" size="md" href={CTA_BAND.secondary.href}>{CTA_BAND.secondary.label}</Button>
@@ -248,21 +400,204 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 <script>
 	import '../client/scroll-regions';
 
-	// Compact 2.0 chips (phones): All / Group / Private filter the tour row; the destinations row shows with All only.
+	/*
+	 * Compact 2.0 home on phones (board MainCompactD). The opening itself is
+	 * HomeIntro's inline script; this runs the settled page:
+	 * - chips: All / Group / Private filter the rows, land the results under the
+	 *   joined chips and replay a short fade; rows left empty are hidden;
+	 * - the strip sinks as the page scrolls (waves rise, photo darkens);
+	 * - the chips join the bar once stuck (no line between them);
+	 * - once the photo is well off screen and scrolling has stopped, the top
+	 *   folds to the bar and the band; pulling down at the very top unfolds it;
+	 * - a tour or destination link lets the sea rise (or a white wave drop) for
+	 *   480 ms before the page changes.
+	 */
 	const root = document.querySelector<HTMLElement>('.home-m');
 	const chips = root?.querySelector<HTMLElement>('[data-home-chips]');
 	const heading = root?.querySelector<HTMLElement>('[data-tours-heading]');
+	const results = root?.querySelector<HTMLElement>('[data-home-results]');
+	const band = root?.querySelector<HTMLElement>('[data-home-band]');
+	const strip = root?.querySelector<HTMLElement>('[data-home-strip]');
+	const header = document.getElementById('site-header');
+	const html = document.documentElement;
+	const phone = window.matchMedia('(max-width: 768px)');
+	const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 	const HEADINGS: Record<string, string> = { all: 'Our tours', group: 'Group tours', private: 'Private tours' };
+
+	const headerHeight = (): number => header?.getBoundingClientRect().height ?? 56;
+
+	/** Scroll without the page's smooth scrolling: these jumps make up for layout changes the eye shouldn't see. */
+	function jumpTo(top: number) {
+		const before = html.style.scrollBehavior;
+		html.style.scrollBehavior = 'auto';
+		window.scrollTo(0, top);
+		html.style.scrollBehavior = before;
+	}
+
 	if (root && chips) {
-		chips.hidden = false;
+		let fade = 0;
 		chips.addEventListener('click', (event) => {
 			const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-filter]');
 			if (!button) return;
 			const filter = button.dataset.filter ?? 'all';
+			// Land on the results: the band scrolled away, the chips stuck under the bar.
+			if (band && phone.matches) {
+				const delta = Math.round(band.getBoundingClientRect().bottom - (headerHeight() - 10));
+				if (Math.abs(delta) > 2) window.scrollBy({ top: delta, behavior: reduced.matches ? 'auto' : 'smooth' });
+			}
 			root.dataset.homeFilter = filter;
 			for (const chip of chips.querySelectorAll('[data-filter]')) chip.setAttribute('aria-pressed', String(chip === button));
 			if (heading) heading.textContent = HEADINGS[filter] ?? HEADINGS.all;
-			root.querySelector('.home-m__row--tours')?.scrollTo({ left: 0 });
+			for (const row of root.querySelectorAll<HTMLElement>('.home-m__row--tours')) row.scrollTo({ left: 0 });
+			// A region whose tours and places are all filtered out goes too.
+			for (const region of root.querySelectorAll<HTMLElement>('[data-home-region]')) {
+				const items = region.querySelectorAll<HTMLElement>('.home-m__row--tours > *');
+				region.hidden = ![...items].some((item) => filter === 'all' || item.hasAttribute(`data-${filter}`));
+			}
+			if (results) {
+				fade = fade === 1 ? 2 : 1;
+				results.classList.remove('is-fade-a', 'is-fade-b');
+				results.classList.add(fade === 1 ? 'is-fade-a' : 'is-fade-b');
+			}
+		});
+	}
+
+	if (root && chips && strip && band && header) {
+		const page = root;
+		const photoStrip = strip;
+		const resultsEl = results;
+		let collapsed = false;
+		let unfolding = false;
+		let restTimer = 0;
+		let ticking = false;
+		let lastY = window.scrollY;
+
+		const update = () => {
+			ticking = false;
+			if (!phone.matches) return;
+			const y = Math.max(0, window.scrollY);
+			strip.style.setProperty('--sink', String(Math.min(1, y / 200).toFixed(3)));
+			// Stuck while the chips sit under the bar; not once their section has scrolled them away.
+			const bar = headerHeight();
+			const stuck = y > 2 && band.getBoundingClientRect().bottom <= bar - 2 && chips.getBoundingClientRect().bottom > bar + 8;
+			chips.classList.toggle('is-stuck', stuck);
+			header.classList.toggle('is-joined', stuck);
+			// Fold the photo away only once it's well off screen and the scroll has come to rest (or turns back up):
+			// changing the layout mid-fling is what makes it hitch.
+			window.clearTimeout(restTimer);
+			const goingUp = y < lastY - 1;
+			lastY = y;
+			// Turning back up starts the wait too, but the fold itself only happens once the scroll has stopped:
+			// iOS Safari ignores or stutters a scroll jump in the middle of a fling.
+			if (!collapsed && !unfolding && y > 230 && !html.classList.contains('hm-intro-on')) {
+				restTimer = window.setTimeout(() => window.scrollY > 230 && collapse(), goingUp ? 120 : 200);
+			}
+		};
+		const onScroll = () => {
+			if (!ticking) {
+				ticking = true;
+				requestAnimationFrame(update);
+			}
+		};
+
+		// The rows below keep their place on screen: the scroll moves by what the fold took away.
+		function collapse() {
+			if (collapsed || unfolding || !resultsEl) return;
+			const before = resultsEl.getBoundingClientRect().top;
+			collapsed = true;
+			html.classList.add('hm-collapsed');
+			jumpTo(window.scrollY + (resultsEl.getBoundingClientRect().top - before));
+			window.dispatchEvent(new Event('hbc:header-sync'));
+		}
+
+		function unfold() {
+			if (!collapsed || unfolding) return;
+			unfolding = true;
+			collapsed = false;
+			jumpTo(0);
+			photoStrip.style.setProperty('--sink', '0');
+			html.classList.remove('hm-collapsed');
+			if (!reduced.matches) page.classList.add('is-unfolding');
+			window.dispatchEvent(new Event('hbc:header-sync'));
+			window.setTimeout(() => {
+				page.classList.remove('is-unfolding');
+				unfolding = false;
+				update();
+			}, reduced.matches ? 0 : 800);
+		}
+
+		// Pulling down at the very top (a touch drag, or a mouse drag) brings the photo back.
+		let pullY: number | null = null;
+		window.addEventListener(
+			'touchstart',
+			(event) => {
+				pullY = collapsed && window.scrollY <= 0 && event.touches[0] ? event.touches[0].clientY : null;
+			},
+			{ passive: true },
+		);
+		window.addEventListener(
+			'touchmove',
+			(event) => {
+				if (pullY !== null && event.touches[0] && event.touches[0].clientY - pullY > 60) {
+					pullY = null;
+					unfold();
+				}
+			},
+			{ passive: true },
+		);
+		let dragY: number | null = null;
+		window.addEventListener('pointerdown', (event) => {
+			dragY = event.pointerType === 'mouse' && event.button === 0 && collapsed && window.scrollY <= 0 ? event.clientY : null;
+		});
+		window.addEventListener('pointermove', (event) => {
+			if (dragY !== null && event.buttons & 1 && event.clientY - dragY > 70) {
+				dragY = null;
+				unfold();
+			}
+		});
+		window.addEventListener('pointerup', () => {
+			dragY = null;
+		});
+		// A pull that starts on a card would otherwise drag the link.
+		window.addEventListener('dragstart', (event) => {
+			if (dragY !== null) event.preventDefault();
+		});
+
+		// Back on a wide screen, nothing of this applies.
+		phone.addEventListener('change', (event) => {
+			if (event.matches) return update();
+			collapsed = false;
+			html.classList.remove('hm-collapsed');
+			chips.classList.remove('is-stuck');
+			header.classList.remove('is-joined');
+			window.dispatchEvent(new Event('hbc:header-sync'));
+		});
+
+		window.addEventListener('scroll', onScroll, { passive: true });
+		update();
+	}
+
+	// Leaving for a tour or destination (phones, motion allowed): the sea rises over the photo, or a white wave drops.
+	if (root) {
+		const clear = () => html.classList.remove('hm-leaving', 'hm-leave-sea', 'hm-leave-down');
+		document.addEventListener('click', (event) => {
+			if (!phone.matches || reduced.matches || event.defaultPrevented) return;
+			if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('main a[href]');
+			if (!link || link.target || link.hasAttribute('download') || link.origin !== window.location.origin) return;
+			if (!/^\/(tours|destinations)\/[^/]+\/?$/.test(link.pathname)) return;
+			event.preventDefault();
+			const photo = strip?.getBoundingClientRect();
+			const sea = !!photo && !html.classList.contains('hm-collapsed') && photo.bottom > 60;
+			html.classList.add(sea ? 'hm-leave-sea' : 'hm-leave-down');
+			requestAnimationFrame(() => html.classList.add('hm-leaving'));
+			window.setTimeout(() => window.location.assign(link.href), 480);
+			// If the page doesn't change (offline, a slow server), don't leave it white.
+			window.setTimeout(clear, 4000);
+		});
+		// Back from the next page out of the back-forward cache: the page must not still be white.
+		window.addEventListener('pageshow', (event) => {
+			if (event.persisted) clear();
 		});
 	}
 </script>
@@ -318,13 +653,16 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				flex-basis: min(280px, 80vw);
 			}
 		}
-		.home-m {
+		.home-m,
+		.home-m__cta,
+		.home-m__faq-head {
 			display: none;
 		}
 
 		/* ---------- Compact 2.0, phones (board MainCompactD) ---------- */
 		@media (max-width: 768px) {
-			.home__desktop-only {
+			.home__desktop-only,
+			.home__faq-desktop {
 				display: none;
 			}
 
@@ -344,26 +682,61 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				display: none;
 			}
 
+			/* The bar on the home page: the wordmark at the left (board .cx-logo2), a plain white menu icon on the photo,
+			   and no line under it once the chips have joined it (they carry the divider). */
+			:global(.site-header__back-spacer) {
+				display: none;
+			}
+
+			:global(.site-header__logo) {
+				grid-column: 1 / 3;
+				justify-self: start;
+				align-items: flex-start;
+				padding-left: 4px;
+				text-align: left;
+			}
+
+			/* The strip carries its own top shade: the bar's would grey the white wordmark under it. */
+			:global(.site-header--overlay::before) {
+				display: none;
+			}
+
+			/* Opaque once solid, so the band scrolling under it doesn't show through the frosted bar. */
+			:global(.site-header--overlay.nav-solid) {
+				background: var(--color-background-primary);
+			}
+
+			:global(.site-header.on-photo .site-header__toggle) {
+				background: transparent;
+				backdrop-filter: none;
+				-webkit-backdrop-filter: none;
+			}
+
+			/* Opaque once joined, so the band scrolling under it doesn't show through the frosted bar. */
+			:global(.site-header.is-joined) {
+				border-bottom-color: transparent;
+				background: var(--color-background-primary);
+				box-shadow: none;
+			}
+
+			/* The board's 16 px gutter at every phone width (the site's drops to 12 px under 480 px). */
+			.home-m,
+			.home__wrap {
+				--page-gutter: 16px;
+			}
+
 			.home-m {
 				display: block;
 				padding: 0 var(--page-gutter);
 			}
 
+			/* The photo strip: the boat from above, three waves on its edge. */
 			.home-m__strip {
 				position: relative;
 				height: 200px;
 				margin: 0 calc(-1 * var(--page-gutter));
 				overflow: hidden;
 				background: var(--color-background-hero-fallback);
-			}
-
-			.home-m__strip img {
-				position: absolute;
-				inset: 0;
-				width: 100%;
-				height: 100%;
-				object-fit: cover;
-				object-position: 66% 40%;
 			}
 
 			.home-m__strip::before {
@@ -373,27 +746,134 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				z-index: 1;
 				height: 110px;
 				background: linear-gradient(180deg, var(--color-surface-glass-dark), transparent);
+				pointer-events: none;
 			}
 
+			/* A white seal on the bottom edge, so no sliver of photo shows under the front wave. */
+			.home-m__strip::after {
+				content: '';
+				position: absolute;
+				inset: auto 0 0;
+				z-index: 4;
+				height: 4px;
+				background: var(--color-background-primary);
+			}
+
+			.home-m__photo {
+				position: absolute;
+				inset: 0;
+				display: block;
+				overflow: hidden;
+			}
+
+			/* Sized, not cropped with object-fit, so the opening can fly the same frame into place (HomeIntro). */
+			.home-m__photo img {
+				position: absolute;
+				top: -16px;
+				left: 73%;
+				display: block;
+				width: max(100%, 412.5px);
+				height: auto;
+				max-width: none;
+				aspect-ratio: 16 / 9;
+				transform: translateX(-73%);
+			}
+
+			/* Scrolling sinks the photo: the sea rises over it and it darkens like depth. */
+			.home-m__depth {
+				position: absolute;
+				inset: 0;
+				z-index: 1;
+				background: var(--color-background-hero-fallback);
+				opacity: calc(var(--sink, 0) * 0.55);
+				pointer-events: none;
+			}
+
+			.home-m__strip :global(.sea-waves) {
+				overflow: visible;
+				translate: 0 calc(var(--sink, 0) * -120px);
+			}
+
+			.home-m__strip :global(.sea-waves::after) {
+				content: '';
+				position: absolute;
+				left: 0;
+				right: 0;
+				top: calc(100% - 4px);
+				height: 460px;
+				background: var(--color-background-primary);
+			}
+
+			.home-m__strip :global(.sea-waves__wave--back) {
+				translate: 0 calc(var(--sink, 0) * -14px);
+			}
+
+			.home-m__strip :global(.sea-waves__wave--far) {
+				translate: 0 calc(var(--sink, 0) * -28px);
+			}
+
+			/* "Hello Blue Cave" in the wordmark's spot; the bar's own wordmark shows once it turns white. */
 			.home-m__strip-title {
 				position: absolute;
-				top: 58px;
+				top: calc((var(--site-header-height) - 1.8em) / 2);
 				left: var(--page-gutter);
 				z-index: 2;
 				margin: 0;
-				font-size: 28px;
+				font-size: 19px;
 				line-height: 0.9;
+				text-transform: uppercase;
 				color: var(--color-text-on-image);
-				text-shadow: var(--text-shadow-hero);
+				text-shadow: 0 1px 10px rgba(6, 24, 40, 0.25);
 			}
 
+			.home-m__strip-title > span {
+				display: block;
+			}
+
+			/* After the photo has scrolled away, the top folds to the bar and the band; pulling down at the top unfolds it. */
+			:global(html.hm-collapsed) .home-m__strip {
+				height: calc(var(--site-header-height) + 12px);
+				background: var(--color-background-primary);
+			}
+
+			:global(html.hm-collapsed) .home-m__strip > *,
+			:global(html.hm-collapsed) .home-m__strip::before {
+				display: none;
+			}
+
+			.home-m.is-unfolding .home-m__strip {
+				animation: hm-unfold 0.75s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+			}
+
+			/* Later visits: the photo pours in from the top with the waves on its edge. */
+			:global(html.hm-arrive) .home-m__photo {
+				animation: hm-arrive-photo 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) 0.1s backwards;
+			}
+
+			:global(html.hm-arrive) .home-m__strip :global(.sea-waves) {
+				animation: hm-arrive-sea 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) 0.1s backwards;
+			}
+
+			/* Leaving with the photo on screen: the sea rises over it. */
+			:global(html.hm-leave-sea) .home-m__strip :global(.sea-waves) {
+				transform: translateY(-300px);
+				transition: transform 0.42s cubic-bezier(0.5, 0, 0.25, 1);
+			}
+
+			:global(html.hm-leaving) .home-m,
+			:global(html.hm-leaving) .home__wrap {
+				transform: scale(0.985);
+				transition: transform 0.32s ease;
+			}
+
+			/* The band under the photo. */
 			.home-m__title {
 				display: flex;
 				flex-direction: column;
 				align-items: center;
 				gap: 4px;
-				margin: 0 0 var(--space-2);
-				padding-top: var(--space-2);
+				margin: 0;
+				padding-top: 4px;
 				text-align: center;
 			}
 
@@ -405,25 +885,42 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 			}
 
 			.home-m__h {
+				margin-bottom: 8px;
 				font-size: 24px;
 				line-height: 1;
 				color: var(--color-text-primary);
 			}
 
+			/* Chips: sticky under the bar; once stuck they join it, white with the divider under them. */
 			.home-m__chips {
 				position: sticky;
-				top: var(--site-header-height);
+				top: calc(var(--site-header-height) - 2px);
 				z-index: 40;
 				display: flex;
 				gap: var(--space-2);
-				margin: 0 calc(-1 * var(--page-gutter));
+				margin: -1px calc(-1 * var(--page-gutter)) 0;
 				padding: var(--space-2) var(--page-gutter) 14px;
 				overflow-x: auto;
 				scrollbar-width: none;
-				background: var(--color-background-primary);
+				background: transparent;
+				border-bottom: 1px solid transparent;
+				transition:
+					border-color 0.2s ease,
+					top 0.2s ease;
 			}
 
-			.home-m__chips[hidden] {
+			.home-m__chips::-webkit-scrollbar {
+				display: none;
+			}
+
+			.home-m__chips.is-stuck {
+				top: calc(var(--site-header-height) - 8px);
+				background: var(--color-background-primary);
+				border-bottom-color: var(--color-border-tertiary);
+			}
+
+			/* They need JavaScript: hidden without it (html.hm-js comes from the head script, before the first paint). */
+			:global(html:not(.hm-js)) .home-m__chips {
 				display: none;
 			}
 
@@ -445,6 +942,17 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				cursor: pointer;
 			}
 
+			/* 36 px pills as drawn, 44 px to tap. */
+			.home-m__chip {
+				position: relative;
+			}
+
+			.home-m__chip::before {
+				content: '';
+				position: absolute;
+				inset: -4px -2px;
+			}
+
 			.home-m__chip .ti {
 				font-size: 16px;
 				color: var(--color-text-secondary);
@@ -461,7 +969,20 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 			}
 
 			.home-m__sec {
-				margin-top: var(--space-6);
+				margin-top: 32px;
+			}
+
+			.home-m__sec--first {
+				margin-top: 20px;
+			}
+
+			/* A new chip replays a short fade on the rows (two names, so the same animation can restart). */
+			.home-m__results.is-fade-a .home-m__sec {
+				animation: hm-rows-a 0.45s ease both;
+			}
+
+			.home-m__results.is-fade-b .home-m__sec {
+				animation: hm-rows-b 0.45s ease both;
 			}
 
 			[data-home-filter='group'] .home-m__sec--dest,
@@ -477,7 +998,6 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 			.home-m__head {
 				display: flex;
 				align-items: center;
-				justify-content: space-between;
 				gap: var(--space-2);
 				min-height: 32px;
 				margin-bottom: var(--space-2);
@@ -491,7 +1011,31 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				font-weight: var(--font-weight-bold);
 				line-height: 1;
 				text-transform: uppercase;
+				white-space: nowrap;
 				color: var(--color-text-primary);
+			}
+
+			.home .home__wrap :global(.section-head__title) {
+				white-space: normal;
+			}
+
+			/* The time after a region's title: the catalog's travel time. */
+			.home-m__time {
+				display: inline-flex;
+				align-items: center;
+				min-width: 0;
+				overflow: hidden;
+				font-size: 13px;
+				line-height: 1;
+				white-space: nowrap;
+				text-overflow: ellipsis;
+				color: var(--color-text-secondary);
+			}
+
+			.home-m__dot {
+				margin-right: 0.3em;
+				font-size: 18px;
+				line-height: 0;
 			}
 
 			.home-m__all {
@@ -500,10 +1044,11 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				justify-content: center;
 				width: 44px;
 				height: 44px;
-				margin-right: -10px;
+				margin: -6px -10px -6px auto;
 				border-radius: 50%;
 				color: var(--color-text-brand);
 				font-size: 20px;
+				text-decoration: none;
 			}
 
 			.home-m__row {
@@ -526,6 +1071,10 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				flex: 0 0 100px;
 				min-width: 0; /* else the one-line caption stretches it past the 100 px square */
 				scroll-snap-align: start;
+			}
+
+			.home-m__row--tours {
+				align-items: flex-start;
 			}
 
 			.home-m__place {
@@ -557,6 +1106,74 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 			}
 
 			.home-m__place-desc {
+				margin-top: 2px;
+				overflow: hidden;
+				font-size: 12px;
+				line-height: 1.3;
+				white-space: nowrap;
+				text-overflow: ellipsis;
+				color: var(--color-text-secondary);
+			}
+
+			/* Places in the region rows: quieter than the tours (no badge, no price), same height. */
+			.home-m__spot {
+				flex: 0 0 200px;
+				display: flex;
+				flex-direction: column;
+				min-width: 0;
+				height: 295px;
+				color: inherit;
+				text-decoration: none;
+				scroll-snap-align: start;
+			}
+
+			.home-m__spot-img {
+				position: relative;
+				flex: 1 1 auto;
+				min-height: 0;
+				overflow: hidden;
+				border-radius: var(--radius-xl);
+				background: var(--color-background-photo-placeholder);
+			}
+
+			/* No photo yet (C-18): the destinations' blue gradient with the place's icon. */
+			.home-m__place-img:not(:has(img)),
+			.home-m__spot-img:not(:has(img)) {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				background: var(--color-tile-fallback);
+			}
+
+			.home-m__place-img .home-m__spot-icon {
+				font-size: 28px;
+			}
+
+			.home-m__spot-icon {
+				font-size: 40px;
+				color: var(--color-text-on-image-soft);
+			}
+
+			.home-m__spot-img img {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+			}
+
+			.home-m__spot-name {
+				margin-top: var(--space-2);
+				overflow: hidden;
+				font-size: 14px;
+				font-weight: var(--font-weight-semibold);
+				line-height: 1.25;
+				white-space: nowrap;
+				text-overflow: ellipsis;
+				color: var(--color-text-primary);
+			}
+
+			.home-m__spot-desc {
 				margin-top: 2px;
 				overflow: hidden;
 				font-size: 12px;
@@ -638,9 +1255,134 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				font-weight: var(--font-weight-semibold);
 			}
 
-			/* The sections kept from desktop: display titles and the FAQ in one box (How it works styles itself). */
+			/* How it works: three small tiles, number on top, a two-line label. */
+			.home-m__how {
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				gap: var(--space-2);
+				margin: 4px 0 0;
+				padding: 0;
+				list-style: none;
+			}
+
+			.home-m__how-i {
+				display: flex;
+				flex-direction: column;
+				align-items: flex-start;
+				gap: 6px;
+				min-width: 0;
+				padding: 14px 12px;
+				border-radius: 14px;
+				background: var(--color-background-info);
+			}
+
+			.home-m__how-n {
+				font-size: 30px;
+				line-height: 0.9;
+				color: var(--color-text-brand);
+			}
+
+			.home-m__how-l {
+				font-size: 12px;
+				line-height: 1.3;
+				white-space: pre-line;
+				color: var(--color-text-secondary);
+			}
+
+			/* "Can't pick one? Build your own day" (board .cx-dcta). */
+			.home-m__cta {
+				display: block;
+				margin: 48px 0 0;
+				padding: 24px 16px;
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: var(--radius-xl);
+				background: var(--color-background-primary);
+				text-align: center;
+			}
+
+			.home-m__cta-k {
+				margin: 0 0 6px;
+				font-size: 12px;
+				font-weight: var(--font-weight-semibold);
+				letter-spacing: 0.12em;
+				text-transform: uppercase;
+				color: var(--color-text-brand);
+			}
+
+			.home-m__cta-h {
+				margin: 0;
+				font-size: 20px;
+				line-height: 1;
+				text-transform: uppercase;
+				color: var(--color-text-primary);
+			}
+
+			.home-m__cta-s {
+				margin: var(--space-2) 0 var(--space-4);
+				font-size: 14px;
+				color: var(--color-text-secondary);
+			}
+
+			.home-m__cta-btn {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				width: 100%;
+				height: 48px;
+				border-radius: var(--radius-lg);
+				background: var(--color-cta-on-image);
+				color: var(--color-text-on-image);
+				font-size: 15px;
+				font-weight: var(--font-weight-semibold);
+				text-decoration: none;
+				transition: background-color var(--duration-base) ease;
+			}
+
+			.home-m__cta-btn:hover {
+				background: var(--color-cta-on-image-dark);
+				color: var(--color-text-on-image);
+			}
+
+			/* The sections kept from desktop: display titles and the FAQ in one box. */
 			.home .home__wrap :global(.section-head) {
 				margin: var(--space-8) 0 var(--space-3);
+			}
+
+			.home__faq {
+				margin-bottom: 48px;
+			}
+
+			.home-m__faq-head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: var(--space-4);
+				margin: 48px 0 var(--space-4);
+			}
+
+			.home-m__faq-title {
+				margin: 0;
+				font-size: 28px;
+				line-height: 1;
+				text-transform: uppercase;
+				color: var(--color-text-primary);
+			}
+
+			.home-m__faq-all {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				min-height: 44px;
+				padding: 0 2px;
+				font-size: var(--font-size-sm);
+				font-weight: var(--font-weight-medium);
+				color: var(--color-text-primary);
+				text-decoration: none;
+				white-space: nowrap;
+			}
+
+			.home-m__faq-all .ti {
+				font-size: 16px;
 			}
 
 			.home__faq :global(.faq-acc) {
@@ -665,9 +1407,66 @@ const privateBoatPrice = (slug: string): number | undefined => PRIVATE_TOURS[slu
 				font-size: 15px;
 				font-weight: var(--font-weight-semibold);
 			}
+		}
 
-			.home__cta {
-				margin: var(--space-8) 0 48px;
+		@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+			.home-m__results.is-fade-a .home-m__sec,
+			.home-m__results.is-fade-b .home-m__sec,
+			.home-m.is-unfolding .home-m__strip {
+				animation: none;
+			}
+
+			.home-m__chips {
+				transition: none;
+			}
+		}
+
+		@keyframes hm-unfold {
+			from {
+				height: calc(var(--site-header-height) + 12px);
+			}
+			to {
+				height: 200px;
+			}
+		}
+
+		@keyframes hm-arrive-photo {
+			from {
+				clip-path: inset(0 0 100% 0);
+			}
+			to {
+				clip-path: inset(0 0 0 0);
+			}
+		}
+
+		@keyframes hm-arrive-sea {
+			from {
+				transform: translateY(-120px);
+			}
+			to {
+				transform: none;
+			}
+		}
+
+		@keyframes hm-rows-a {
+			from {
+				opacity: 0;
+				transform: translateY(8px);
+			}
+			to {
+				opacity: 1;
+				transform: none;
+			}
+		}
+
+		@keyframes hm-rows-b {
+			from {
+				opacity: 0;
+				transform: translateY(8px);
+			}
+			to {
+				opacity: 1;
+				transform: none;
 			}
 		}
 	}

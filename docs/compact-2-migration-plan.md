@@ -317,3 +317,45 @@ No board covers these, so they reuse the patterns of the pages that have one. De
 - CSS weight: 11–23 KB more per page before compression (about 3–5 KB after), because each page carries both layouts. Images: 0.5 MB less in the build.
 
 **Still open in Phase 4.** Real devices: iPhone Safari (sticky bar, safe area, `backdrop-filter`) and an Android phone (Chrome). This can't be done from here.
+
+### 15 Dec: the full phone home (board MainCompactD)
+
+Built on `feat/home-compact-full` off `main` 1fe718b. Phones only (≤ 768 px); desktop and `/book/*` are pixel-identical to `main` at 1920, 1280 and 769.
+
+**Added from the board.**
+- **Opening** (`src/components/home/HomeIntro.astro`): once per session the photo pours down behind a wave edge. "Welcome to / Hello Blue Cave / Croatia" wipes in, then holds until the first scroll, key, tap or focus. The sea then rises to the strip, the title glides onto the strip's wordmark, and the page fades in. It moves only with `transform` and `clip-path`, so CLS stays 0. It is skipped under reduced motion, for automated browsers, when the URL has a `#hash`, and above 768 px. A failure anywhere ends it.
+- **Return visits** in the same session get the short arrive (veil and pour). Tour and destination links fade the page out first: the sea rises, or a white wave drops when the photo has gone. The fade is skipped for modified clicks and reduced motion.
+- **Strip:** the boat photo, a three-wave sea, and the white two-line wordmark. On scroll the photo sinks (the waves rise, the depth darkens). Past 230 px, once the scroll rests, the photo folds away without moving the page; a pull at the top brings it back.
+- **Chips** stick and join the bar, the bar turns white with no divider, and a chip lands the results under them.
+- **Rows by distance from Split** (`src/data/home-regions.ts`): tours first, then places. Each row's time is the range of its places' own "Travel time by boat" facts, for example "~25–60 min by boat" for Blue Lagoon and Trogir. Empty rows hide under a chip. A unit test keeps every slider tour and every destination in exactly one row.
+- How it works as 3 tiles, the "Build your own day" card, and the FAQ head with "All FAQs →".
+- **Phones no longer download the 6 desktop carousel photos:** a `<picture>` sends a 1×1 placeholder at ≤ 768 px.
+
+**Fixed along the way.** The chips row used to appear after load and push the rows down (CLS 0.047 on `main`). It is now shown from the first paint by a head-script class.
+
+**Deviations.**
+- "Reserve online", not "in a minute".
+- Times come from the catalog, not the board's own wording.
+- Left out:
+  - the review stats;
+  - the Transfers chip;
+  - the language picker;
+  - the video;
+  - Glorich;
+  - the board's prices and "since 2015".
+- "Shared" stays "Group".
+
+**Reviews.** Two independent adversarial reviews (code and design/a11y), with every finding fixed:
+- focus no longer hides under the stuck chips;
+- the opening can't lock the page;
+- the opening photo is preloaded once;
+- the bar's own top shade no longer greys the wordmark;
+- the page doesn't show through during the pour;
+- the bar stays clear while the photo sinks;
+- the gutter is 16 px;
+- chip tap targets are 44 px;
+- the bar no longer stays joined after the chips have scrolled away;
+- a mouse pull works when it starts on a card;
+- the hint button's name and focus are fixed.
+
+**Still owed.** A real-phone check of the fold on iOS Safari. It waits for the scroll to rest; momentum scrolling can't be tested here.

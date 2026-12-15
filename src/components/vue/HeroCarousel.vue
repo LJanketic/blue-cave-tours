@@ -40,6 +40,8 @@ const props = withDefaults(
 );
 
 const TEXT_SWAP_MS = 450;
+/** A 1×1 transparent GIF: what phones "load" for the slides they never show. */
+const PHONE_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
 /** The photo on screen. */
 const index = ref(0);
@@ -193,19 +195,21 @@ onBeforeUnmount(() => {
 		@pointerup="onPointerUp"
 	>
 		<div class="home-hero__photos" aria-hidden="true">
-			<img
-				v-for="(slide, i) in slides"
-				:key="slide.id"
-				class="home-hero__photo"
-				:class="{ 'is-on': i === index }"
-				:src="loaded.has(i) ? slide.image.src : undefined"
-				:srcset="loaded.has(i) ? slide.image.srcset : undefined"
-				sizes="100vw"
-				alt=""
-				:fetchpriority="i === 0 ? 'high' : undefined"
-				:style="{ '--hero-position': slide.position }"
-				decoding="async"
-			/>
+			<!-- Phones show the Compact 2.0 strip instead (index.astro): an empty source there, so they don't fetch the slides. -->
+			<picture v-for="(slide, i) in slides" :key="slide.id">
+				<source media="(max-width: 768px)" :srcset="PHONE_BLANK" />
+				<img
+					class="home-hero__photo"
+					:class="{ 'is-on': i === index }"
+					:src="loaded.has(i) ? slide.image.src : undefined"
+					:srcset="loaded.has(i) ? slide.image.srcset : undefined"
+					sizes="100vw"
+					alt=""
+					:fetchpriority="i === 0 ? 'high' : undefined"
+					:style="{ '--hero-position': slide.position }"
+					decoding="async"
+				/>
+			</picture>
 		</div>
 
 		<div class="home-hero__content">

@@ -1,0 +1,607 @@
+---
+/**
+ * Compact 2.0 home opening, phones only (board MainCompactD, cx-st0 → cx-st2).
+ *
+ * The first home visit of a browser session (sessionStorage hbcIntroSeen)
+ * opens on the boat photo full screen with "Welcome to / Hello / Blue Cave /
+ * Croatia" wiping in and a "Scroll" hint. The page stays put until the visitor
+ * scrolls, swipes, taps or presses a key; then the sea rises, the photo
+ * settles into the 200 px strip, the title flies into the wordmark's spot and
+ * the layer fades into the real page underneath. Later visits skip it and
+ * fade in from white (html.hm-arrive). Links to a tour or destination fade
+ * out the same way (html.hm-leave-*, src/pages/index.astro).
+ *
+ * The page's own <head> script sets html.hm-intro-on before the first paint
+ * (phones, no reduced motion, not automated browsers). Everything here moves
+ * with transform, translate and clip-path only, so nothing shifts the layout.
+ * The layer is fixed over the page: the page itself is always laid out as it
+ * settles, and keeps its h1 and content for search and assistive tech.
+ */
+type Props = {
+	image: { src: string; srcset: string };
+	overline: string;
+	lines: readonly string[];
+	place: string;
+};
+
+const { image, overline, lines, place } = Astro.props;
+const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 1920,8 2160,26 C2400,44 2640,44 2880,26 L2880,0 L0,0 Z';
+---
+
+<div class="hm-intro" data-home-intro>
+	<div class="hm-intro__photo" aria-hidden="true">
+		<span class="hm-intro__frame">
+			<img class="hm-intro__img" alt="" data-src={image.src} data-srcset={image.srcset} decoding="async" />
+		</span>
+	</div>
+	<div class="hm-intro__sea" aria-hidden="true">
+		<svg class="hm-intro__wave hm-intro__wave--far" viewBox="0 0 2880 81.4" preserveAspectRatio="none"><path d="M0,30 C240,12 480,12 720,30 C960,48 1200,48 1440,30 C1680,12 1920,12 2160,30 C2400,48 2640,48 2880,30 L2880,81.4 L0,81.4 Z"></path></svg>
+		<svg class="hm-intro__wave hm-intro__wave--back" viewBox="0 0 2880 70.7" preserveAspectRatio="none"><path d="M0,22 C240,40 480,40 720,22 C960,4 1200,4 1440,22 C1680,40 1920,40 2160,22 C2400,4 2640,4 2880,22 L2880,70.7 L0,70.7 Z"></path></svg>
+		<svg class="hm-intro__wave hm-intro__wave--front" viewBox="0 0 2880 60" preserveAspectRatio="none"><path d="M0,30 C240,12 480,12 720,30 C960,48 1200,48 1440,30 C1680,12 1920,12 2160,30 C2400,48 2640,48 2880,30 L2880,60 L0,60 Z"></path></svg>
+	</div>
+	<p class="hm-intro__title display" aria-hidden="true">
+		<span class="hm-intro__over"><span>{overline}</span></span>
+		{lines.map((line, i) => <span class="hm-intro__ln" style={`--i:${i}`}><span>{line}</span></span>)}
+		<span class="hm-intro__ln hm-intro__ln--x" style={`--i:${lines.length}`}><span>{place}</span></span>
+	</p>
+	<button type="button" class="hm-intro__hint" data-home-intro-go>
+		<span class="hm-intro__hint-line" aria-hidden="true"><span></span></span>
+		<span class="hm-intro__hint-l" aria-hidden="true">Scroll</span>
+		<span class="sr-only">Show the page</span>
+	</button>
+</div>
+<div class="hm-veil" aria-hidden="true"></div>
+<div class="hm-leave" aria-hidden="true"></div>
+<div class="hm-leave-wave" aria-hidden="true">
+	<svg viewBox="0 0 2880 52" preserveAspectRatio="none"><path d={LEAVE_WAVE}></path></svg>
+</div>
+
+<script is:inline>
+	(function () {
+		var d = document.documentElement;
+		if (!d.classList.contains('hm-intro-on')) return;
+		var root = document.querySelector('[data-home-intro]');
+		var done = false;
+		var gone = false;
+		var timers = [];
+		var off = function () {};
+		function finish() {
+			if (done) return;
+			done = true;
+			off();
+			// Focus on the hint (it goes away): move it to the page, so the next Tab starts there.
+			var focusInside = root && root.contains(document.activeElement);
+			d.classList.remove('hm-intro-on', 'hm-intro-go', 'hm-intro-out');
+			if (focusInside) {
+				var main = document.getElementById('main');
+				if (main) {
+					main.setAttribute('tabindex', '-1');
+					main.focus({ preventScroll: true });
+				}
+			}
+		}
+		try {
+			if (!root) return finish();
+			var img = root.querySelector('.hm-intro__img');
+			if (img) {
+				img.sizes = '180vh';
+				img.srcset = img.getAttribute('data-srcset') || '';
+				img.src = img.getAttribute('data-src') || '';
+			}
+			var title = root.querySelector('.hm-intro__title');
+			var frame = root.querySelector('.hm-intro__frame');
+			// Where the flown title and the settled photo land: the strip's own title and photo.
+			var align = function () {
+				var target = document.querySelector('.home-m__strip-title');
+				var stripImg = document.querySelector('.home-m__photo img');
+				if (title && target) {
+					var tr = target.getBoundingClientRect();
+					var lr = title.getBoundingClientRect();
+					var k = (parseFloat(getComputedStyle(target).fontSize) || 19) / (parseFloat(getComputedStyle(title).fontSize) || 48);
+					root.style.setProperty('--hm-ts', k.toFixed(4));
+					root.style.setProperty('--hm-tx', (tr.left - lr.left).toFixed(2) + 'px');
+					root.style.setProperty('--hm-ty', (tr.top - lr.top).toFixed(2) + 'px');
+				}
+				if (img && stripImg && img.getBoundingClientRect().height) {
+					var a = img.getBoundingClientRect();
+					var b = stripImg.getBoundingClientRect();
+					var s = b.height / a.height;
+					root.style.setProperty('--hm-fs', s.toFixed(4));
+					root.style.setProperty('--hm-fx', (b.left - s * a.left).toFixed(2) + 'px');
+					root.style.setProperty('--hm-fy', (b.top - s * a.top).toFixed(2) + 'px');
+				}
+				root.style.setProperty('--hm-h', root.clientHeight + 'px');
+			};
+			var go = function () {
+				if (gone) return;
+				gone = true;
+				// Whatever happens below, the page is never left locked under the layer.
+				timers.push(setTimeout(finish, 3000));
+				try {
+					try {
+						sessionStorage.setItem('hbcIntroSeen', '1');
+					} catch (e) {}
+					window.scrollTo(0, 0);
+					align();
+					d.classList.add('hm-intro-go');
+					timers.push(setTimeout(function () { d.classList.add('hm-intro-out'); }, 1850));
+					timers.push(setTimeout(function () {
+						window.scrollTo(0, 0);
+						finish();
+					}, 2350));
+				} catch (e) {
+					finish();
+				}
+			};
+			var ty = null;
+			var onWheel = function (e) { if (e.deltaY > 2) go(); };
+			var onTouchStart = function (e) { ty = e.touches && e.touches[0] ? e.touches[0].clientY : null; };
+			var onTouchMove = function (e) { if (ty !== null && e.touches && e.touches[0] && ty - e.touches[0].clientY > 12) go(); };
+			var onKey = function (e) { if (['Shift', 'Control', 'Alt', 'Meta'].indexOf(e.key) < 0) go(); };
+			var onScroll = function () { if (window.scrollY > 2) go(); };
+			var onFocus = function (e) { if (!root.contains(e.target)) go(); };
+			var onClick = function (e) { if (root.contains(e.target)) go(); };
+			off = function () {
+				window.removeEventListener('wheel', onWheel, true);
+				window.removeEventListener('touchstart', onTouchStart, true);
+				window.removeEventListener('touchmove', onTouchMove, true);
+				window.removeEventListener('keydown', onKey, true);
+				window.removeEventListener('scroll', onScroll, true);
+				document.removeEventListener('focusin', onFocus, true);
+				document.removeEventListener('click', onClick, true);
+			};
+			window.addEventListener('wheel', onWheel, { passive: true, capture: true });
+			window.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
+			window.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
+			window.addEventListener('keydown', onKey, true);
+			window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+			document.addEventListener('focusin', onFocus, true);
+			document.addEventListener('click', onClick, true);
+			// Rotating to landscape or widening past phones: the page underneath is the desktop one.
+			var mq = window.matchMedia('(max-width: 768px)');
+			var onMq = function (e) { if (!e.matches) finish(); };
+			if (mq.addEventListener) mq.addEventListener('change', onMq);
+		} catch (e) {
+			finish();
+		}
+	})();
+</script>
+
+<style>
+	/* Registered, so the pour can animate it (where @property isn't supported, the photo just shows). */
+	@property --hm-edge {
+		syntax: '<length>';
+		inherits: true;
+		initial-value: 9999px;
+	}
+
+	@layer pages {
+		.hm-intro,
+		.hm-veil,
+		.hm-leave,
+		.hm-leave-wave {
+			display: none;
+		}
+
+		@media (max-width: 768px) {
+			:global(html.hm-intro-on),
+			:global(html.hm-intro-on body) {
+				overflow: hidden;
+			}
+
+			:global(html.hm-intro-on) .hm-intro {
+				position: fixed;
+				inset: 0;
+				z-index: calc(var(--z-header) + 10);
+				display: block;
+				overflow: hidden;
+				/* White under the pouring photo: the page shows only when the layer fades out. */
+				background: var(--color-background-primary);
+				touch-action: none;
+				transition: opacity 0.45s ease;
+				/* One edge for the pour: the photo is cut at it and the waves ride it (it runs on past the screen). */
+				animation: hm-pour 1.7s cubic-bezier(0.4, 0.3, 0.6, 0.9) both;
+			}
+
+			:global(html.hm-intro-out) .hm-intro {
+				opacity: 0;
+				pointer-events: none;
+			}
+
+			/* The photo pours down from the top, then the sea rises over it to the strip's 200 px. */
+			.hm-intro__photo {
+				position: absolute;
+				inset: 0;
+				overflow: hidden;
+				background: var(--color-background-hero-fallback);
+				clip-path: inset(0 0 max(0px, calc(100% - var(--hm-edge, 100dvh))) 0);
+			}
+
+			:global(html.hm-intro-go) .hm-intro__photo {
+				animation: hm-rise 2s both;
+			}
+
+			.hm-intro__frame {
+				position: absolute;
+				inset: 0;
+				transform-origin: 0 0;
+				transition: transform 1.6s cubic-bezier(0.65, 0, 0.35, 1);
+			}
+
+			:global(html.hm-intro-go) .hm-intro__frame {
+				transform: translate(var(--hm-fx, 0), var(--hm-fy, 0)) scale(var(--hm-fs, 1));
+			}
+
+			/* Same framing as the strip (index.astro .home-m__photo img): the boat at 73 % across. */
+			.hm-intro__img {
+				position: absolute;
+				top: 0;
+				left: 73%;
+				height: 100%;
+				width: auto;
+				max-width: none;
+				transform: translateX(-73%);
+				animation: hm-glide 2s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+			}
+
+			/* The three waves ride the photo's edge; the white below them is the page to come. */
+			.hm-intro__sea {
+				position: absolute;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				z-index: 3;
+				height: 80px;
+				transform: translateY(calc(var(--hm-edge, 100dvh + 130px) - 100dvh));
+			}
+
+			.hm-intro__sea::after {
+				content: '';
+				position: absolute;
+				left: 0;
+				right: 0;
+				top: calc(100% - 4px);
+				height: 100vh;
+				background: var(--color-background-primary);
+			}
+
+			:global(html.hm-intro-go) .hm-intro__sea {
+				animation: hm-rise-sea 2s both;
+			}
+
+			.hm-intro__wave {
+				position: absolute;
+				left: -1px;
+				bottom: 0;
+				display: block;
+				width: calc(200% + 4px);
+				shape-rendering: geometricPrecision;
+			}
+
+			.hm-intro__wave--far {
+				height: 76px;
+				fill: var(--color-text-on-image);
+				opacity: 0.28;
+				animation: hm-drift 18s linear infinite;
+				animation-delay: -11s;
+			}
+
+			.hm-intro__wave--back {
+				height: 66px;
+				fill: var(--color-text-on-image-soft);
+				opacity: 0.6;
+				animation: hm-drift 15s linear infinite;
+				animation-delay: -4s;
+			}
+
+			.hm-intro__wave--front {
+				bottom: -4px;
+				height: 60px;
+				fill: var(--color-background-primary);
+				animation: hm-drift 22s linear infinite reverse;
+				animation-delay: -8s;
+			}
+
+			/* "Welcome to / Hello / Blue Cave / Croatia", each line wiped in like a sail catching the wind. */
+			.hm-intro__title {
+				position: absolute;
+				top: 104px;
+				left: 28px;
+				z-index: 2;
+				width: max-content;
+				margin: 0;
+				font-size: 48px;
+				line-height: 0.9;
+				text-transform: uppercase;
+				color: var(--color-text-on-image);
+				filter: drop-shadow(0 2px 14px rgba(6, 24, 40, 0.45));
+				transform-origin: 0 0;
+				transition: transform 1.6s cubic-bezier(0.65, 0, 0.35, 1);
+			}
+
+			:global(html.hm-intro-go) .hm-intro__title {
+				transform: translate3d(var(--hm-tx, 0), var(--hm-ty, 0), 0) scale(var(--hm-ts, 0.4));
+			}
+
+			.hm-intro__over {
+				display: block;
+				max-height: 24px;
+				margin: 0 0 5px;
+				overflow: hidden;
+				font-family: var(--font-sans);
+				font-size: 12px;
+				font-weight: var(--font-weight-semibold);
+				line-height: 1.2;
+				letter-spacing: 0.14em;
+				color: var(--color-text-on-image);
+				transition:
+					opacity 0.4s ease,
+					max-height 0.8s cubic-bezier(0.65, 0, 0.35, 1),
+					margin 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+			}
+
+			.hm-intro__over > span,
+			.hm-intro__ln > span {
+				display: inline-block;
+				animation: hm-wipe 0.9s cubic-bezier(0.77, 0, 0.18, 1) backwards;
+			}
+
+			.hm-intro__over > span {
+				animation-delay: 0.3s;
+			}
+
+			.hm-intro__ln {
+				display: block;
+			}
+
+			.hm-intro__ln > span {
+				animation-delay: calc(0.5s + var(--i) * 140ms);
+			}
+
+			:global(html.hm-intro-go) .hm-intro__over {
+				max-height: 0;
+				margin: 0;
+				opacity: 0;
+			}
+
+			/* "Croatia" drains away from the bottom up, then its line closes. */
+			.hm-intro__ln--x {
+				max-height: 1.1em;
+				transition: max-height 1s cubic-bezier(0.65, 0, 0.35, 1) 0.25s;
+			}
+
+			.hm-intro__ln--x > span {
+				clip-path: inset(-10% 0 -10% 0);
+				transition: clip-path 0.55s cubic-bezier(0.5, 0, 0.2, 1);
+			}
+
+			:global(html.hm-intro-go) .hm-intro__ln--x {
+				max-height: 0;
+			}
+
+			:global(html.hm-intro-go) .hm-intro__ln--x > span {
+				clip-path: inset(-10% 0 110% 0);
+			}
+
+			/* Scroll hint: a thin track with a short line running down it, pinned to the bottom. */
+			.hm-intro__hint {
+				position: absolute;
+				left: 50%;
+				bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+				z-index: 5;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 10px;
+				min-width: 44px;
+				padding: 8px 16px;
+				border: 0;
+				background: none;
+				color: var(--color-text-on-image);
+				cursor: pointer;
+				opacity: 0;
+				transform: translateX(-50%);
+				animation: hm-fade-in 0.6s ease 1.4s forwards;
+			}
+
+			.hm-intro__hint-line {
+				position: relative;
+				display: block;
+				width: 1px;
+				height: 48px;
+				overflow: hidden;
+				background: rgba(255, 255, 255, 0.35);
+			}
+
+			.hm-intro__hint-line > span {
+				position: absolute;
+				top: 0;
+				left: 0;
+				width: 1px;
+				height: 18px;
+				background: var(--color-text-on-image);
+				animation: hm-hint-run 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+			}
+
+			.hm-intro__hint-l {
+				font: var(--font-weight-semibold) 11px/1 var(--font-sans);
+				letter-spacing: 0.16em;
+				text-transform: uppercase;
+				text-shadow: 0 1px 8px rgba(6, 24, 40, 0.45);
+			}
+
+			.hm-intro__hint:focus-visible {
+				outline: 2px solid var(--color-text-on-image);
+				outline-offset: 2px;
+				border-radius: var(--radius-md);
+			}
+
+			:global(html.hm-intro-go) .hm-intro__hint {
+				opacity: 0;
+				animation: none;
+				transition: opacity 0.3s ease;
+				pointer-events: none;
+			}
+
+			/* Later visits: the page fades in from white. */
+			:global(html.hm-arrive) .hm-veil {
+				position: fixed;
+				inset: 0;
+				z-index: calc(var(--z-header) + 10);
+				display: block;
+				background: var(--color-background-primary);
+				pointer-events: none;
+				animation: hm-veil 0.3s ease both;
+			}
+
+			/* Leaving for a tour or destination: the page settles into white. */
+			.hm-leave {
+				position: fixed;
+				inset: 0;
+				z-index: calc(var(--z-header) + 12);
+				display: block;
+				background: var(--color-background-primary);
+				opacity: 0;
+				pointer-events: none;
+				transition: opacity 0.32s ease;
+			}
+
+			:global(html.hm-leaving) .hm-leave {
+				opacity: 1;
+				pointer-events: auto;
+			}
+
+			:global(html.hm-leave-sea) .hm-leave {
+				transition: opacity 0.25s ease 0.2s;
+			}
+
+			:global(html.hm-leave-down) .hm-leave {
+				transition: opacity 0.15s ease 0.4s;
+			}
+
+			/* With the photo gone, a white wave drops in from above. */
+			.hm-leave-wave {
+				position: fixed;
+				top: 0;
+				left: 0;
+				right: 0;
+				z-index: calc(var(--z-header) + 11);
+				display: block;
+				height: 100vh;
+				overflow: visible;
+				background: var(--color-background-primary);
+				pointer-events: none;
+				transform: translateY(-110%);
+			}
+
+			.hm-leave-wave svg {
+				position: absolute;
+				left: 0;
+				top: calc(100% - 1px);
+				width: 200%;
+				height: 44px;
+				fill: var(--color-background-primary);
+				animation: hm-drift 6s linear infinite;
+			}
+
+			:global(html.hm-leave-down.hm-leaving) .hm-leave-wave {
+				transform: translateY(0);
+				transition: transform 0.46s cubic-bezier(0.55, 0, 0.25, 1);
+			}
+		}
+
+		@keyframes hm-pour {
+			from {
+				--hm-edge: 60px;
+			}
+			to {
+				--hm-edge: calc(100dvh + 130px);
+			}
+		}
+
+		@keyframes hm-rise {
+			0% {
+				clip-path: inset(0 0 0 0);
+				animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
+			}
+			64% {
+				clip-path: inset(0 0 calc(100% - 172px) 0);
+				animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+			}
+			100% {
+				clip-path: inset(0 0 calc(100% - 200px) 0);
+			}
+		}
+
+		@keyframes hm-rise-sea {
+			0% {
+				transform: translateY(130px);
+				animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
+			}
+			64% {
+				transform: translateY(calc(172px - var(--hm-h, 100dvh)));
+				animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+			}
+			100% {
+				transform: translateY(calc(200px - var(--hm-h, 100dvh)));
+			}
+		}
+
+		@keyframes hm-glide {
+			from {
+				translate: 90px 0;
+				scale: 1.06;
+			}
+			to {
+				translate: 0 0;
+				scale: 1;
+			}
+		}
+
+		@keyframes hm-wipe {
+			from {
+				clip-path: inset(-10% 100% -10% 0);
+				transform: translateX(-14px);
+			}
+			to {
+				clip-path: inset(-10% 0 -10% 0);
+				transform: none;
+			}
+		}
+
+		@keyframes hm-drift {
+			from {
+				transform: translateX(0);
+			}
+			to {
+				transform: translateX(-50%);
+			}
+		}
+
+		@keyframes hm-hint-run {
+			0% {
+				transform: translateY(-18px);
+			}
+			70%,
+			100% {
+				transform: translateY(48px);
+			}
+		}
+
+		@keyframes hm-fade-in {
+			to {
+				opacity: 1;
+			}
+		}
+
+		@keyframes hm-veil {
+			from {
+				opacity: 1;
+			}
+			to {
+				opacity: 0;
+				visibility: hidden;
+			}
+		}
+	}
+</style>
