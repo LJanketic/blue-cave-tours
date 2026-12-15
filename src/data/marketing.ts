@@ -157,3 +157,23 @@ export const CTA_BAND = {
 	primary: { label: 'Browse all tours', href: '/tours/' },
 	secondary: { label: 'Plan a private experience', href: charterUrl() },
 };
+
+/**
+ * Compact 2.0 home on phones (board MainCompactD): the copy that's the
+ * board's own, not a fact. The board's How it works says "Reserve in a
+ * minute"; "online" says the same without timing the checkout.
+ */
+export const HOME_PHONE = {
+	introOverline: 'Welcome to',
+	introLines: ['Hello', 'Blue Cave'],
+	introPlace: 'Croatia',
+	eyebrow: 'Boat tours from Split',
+	title: 'Begin your cruise',
+	steps: ['Choose\nyour tour', 'Reserve\nonline', 'Set sail\nfrom Split'],
+	cta: {
+		kicker: 'Can’t pick one?',
+		heading: 'Build your own day',
+		text: 'Mix any of these on a private boat, at your pace.',
+		label: 'Plan a private tour',
+	},
+} as const;

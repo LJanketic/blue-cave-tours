@@ -628,11 +628,16 @@ const action = solid ? { href: '/tours/', label: 'Book now' } : { href: '/contac
 		// so it can't cover a focused element on its way back in.
 		if (overlay) {
 			let ticking = false;
+			// A page can ask for a later switch while its photo is shown ([data-header-solid-after], the home strip on
+			// phones). The home page on phones also folds its photo away once scrolled past (html.hm-collapsed): solid.
+			const solidAfter = document.querySelector<HTMLElement>('[data-header-solid-after]');
+			const threshold = () => (solidAfter && solidAfter.getClientRects().length > 0 ? Number(solidAfter.dataset.headerSolidAfter) || 40 : 40);
 			const update = () => {
-				headerEl.classList.toggle('nav-solid', window.scrollY > 40);
+				headerEl.classList.toggle('nav-solid', window.scrollY > threshold() || document.documentElement.classList.contains('hm-collapsed'));
 				syncOnPhoto();
 				ticking = false;
 			};
+			window.addEventListener('hbc:header-sync', update);
 			window.addEventListener(
 				'scroll',
 				() => {

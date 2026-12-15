@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { photoTextContrast } from './contrast';
 
 /*
- * Compact 2.0 phones (≤ 768 px): the text that sits on photos. Home tour tiles, destination tiles and the tour
+ * Compact 2.0 phones (≤ 768 px): the text that sits on photos. The home strip's wordmark, home tour tiles, destination tiles and the tour
  * page's photo hero. Worst case, like the other contrast specs: white text (at its own alpha) against the lightest
  * pixel under its box, text shadows ignored. WCAG 1.4.3 thresholds: 3:1 for large text (≥ 24 px, or ≥ 18.66 px
  * bold), else 4.5:1. Text on solid colour is axe's job (tests/e2e/compact-2.spec.ts).
@@ -10,6 +10,7 @@ import { photoTextContrast } from './contrast';
  */
 
 const TEXT = [
+	'.home-m__strip-title',
 	'.home-tile__name',
 	'.home-tile__meta',
 	'.home-tile__fee',
@@ -35,11 +36,20 @@ async function routes(page: Page): Promise<string[]> {
 async function measure(el: Locator, pill: boolean): Promise<{ label: string; ratio: number; min: number } | null> {
 	if (!(await el.isVisible())) return null;
 	await el.scrollIntoViewIfNeeded();
+	// A tile half off the side of a row counts as "in view": scroll the row too (to a tile's start, where the row snaps), or the helper reads past the screen edge.
+	await el.evaluate((node) => node.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'instant' }));
+	// The home photo folds away 200 ms after a scroll comes to rest (it moves the scroll to keep the rows still):
+	// let that happen before measuring, or the box and the screenshot can straddle it.
+	if (await el.evaluate(() => Boolean(document.querySelector('[data-home-strip]')))) {
+		await el.page().waitForTimeout(350);
+		await el.evaluate((node) => node.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'instant' }));
+		await el.page().waitForTimeout(350);
+	}
 	const style = await el.evaluate((node) => {
 		const s = getComputedStyle(node);
 		const rgba = s.color.match(/[\d.]+/g)!.map(Number);
 		// Wait for the photo behind (lazy) to load before measuring.
-		const host = node.closest('.home-tile, .dt-compact, .tour-hero-c');
+		const host = node.closest('.home-tile, .dt-compact, .tour-hero-c, .home-m__strip');
 		const imgs = [...(host?.querySelectorAll('img') ?? [])] as HTMLImageElement[];
 		return {
 			rgb: rgba.slice(0, 3),
@@ -51,7 +61,7 @@ async function measure(el: Locator, pill: boolean): Promise<{ label: string; rat
 			cls: node.className,
 		};
 	});
-	if (!style.loaded) await el.page().waitForFunction((n) => [...(n?.closest('.home-tile, .dt-compact, .tour-hero-c')?.querySelectorAll('img') ?? [])].every((i) => (i as HTMLImageElement).complete), await el.elementHandle());
+	if (!style.loaded) await el.page().waitForFunction((n) => [...(n?.closest('.home-tile, .dt-compact, .tour-hero-c, .home-m__strip')?.querySelectorAll('img') ?? [])].every((i) => (i as HTMLImageElement).complete), await el.elementHandle());
 	const label = `${style.cls.split(' ')[0]} "${style.text}"`;
 	// The helper measures white text: anything else means the component changed and this spec needs a look.
 	expect(style.rgb, `${label} is white`).toEqual([255, 255, 255]);
@@ -61,7 +71,7 @@ async function measure(el: Locator, pill: boolean): Promise<{ label: string; rat
 	const neighbours = (hide: boolean) =>
 		el.evaluate(
 			(node, [sel, h]) => {
-				for (const other of node.closest('.home-tile, .dt-compact, .tour-hero-c')?.querySelectorAll<HTMLElement>(sel as string) ?? []) {
+				for (const other of node.closest('.home-tile, .dt-compact, .tour-hero-c, .home-m__strip')?.querySelectorAll<HTMLElement>(sel as string) ?? []) {
 					if (other !== node && !other.contains(node) && !node.contains(other)) other.style.visibility = h ? 'hidden' : '';
 				}
 			},

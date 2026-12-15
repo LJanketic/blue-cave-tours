@@ -283,6 +283,9 @@
 	--color-surface-glass-dark: rgba(6, 24, 40, 0.45); /* photo count pills */
 	/* [DEVIATE, a11y] small labels on glass over bright photo tops (WebKit's blur keeps highlights): .45 gave 4.1:1 */
 	--color-surface-glass-label: rgba(6, 24, 40, 0.6);
+	--color-shadow-text-on-photo: rgba(6, 24, 40, 0.45); /* home opening title and hint (board MainCompactD) */
+	--color-shadow-text-on-photo-soft: rgba(6, 24, 40, 0.25); /* home strip wordmark */
+	--color-line-on-photo: rgba(255, 255, 255, 0.35); /* home opening hint line */
 	--color-surface-bar-frosted: rgba(255, 255, 255, 0.92); /* sticky bottom bar */
 	--color-surface-badge: rgba(255, 255, 255, 0.94); /* badges on card photos */
 	--color-background-step: var(--palette-sea-100); /* Compact 2.0 number tiles (How it works, About figures) */
