@@ -67,7 +67,7 @@ const compactImage = compact
 	/>
 		)
 	}
-	<div class="photo-hero__inner">
+	<div class="photo-hero__inner" data-arrive={compact ? 'head' : undefined}>
 		<p class="photo-hero__eyebrow">
 			{eyebrowIcon && <i class={`ti ti-${eyebrowIcon}`} aria-hidden="true" />}
 			{eyebrow}

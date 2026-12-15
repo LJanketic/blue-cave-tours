@@ -11,12 +11,36 @@ import { getAllDestinations, getDestinationPhoto, getToursForDestination } from 
 import { toDestinationCardDTO } from '../../lib/cards';
 import { GALLERY_CARD_SIZE, toCardPhoto } from '../../data/tour-photos';
 import { firstPhotoForDestination } from '../../data/destination-photos';
+import { HOME_REGIONS, TRAVEL_TIME_LABEL, travelTimeRange } from '../../data/home-regions';
+import { HOME_PHONE } from '../../data/marketing';
+import { charterUrl } from '../../config/routes';
+import { cardPhotoSrc } from '../../lib/cards';
 
 const cards = await Promise.all(
 	getAllDestinations().map(async (d) =>
 		toDestinationCardDTO(d, getToursForDestination(d.slug).length, await toCardPhoto(getDestinationPhoto(d), GALLERY_CARD_SIZE)),
 	),
 );
+
+// Compact 2.0, phones (board DestinationsCompactD): the places grouped by
+// how far they are from Split, as on the home page. The time is the range of
+// the places' own "Travel time by boat" facts; the board's times aren't ours.
+const cardBySlug = new Map(cards.map((card) => [card.slug, card]));
+const regions = HOME_REGIONS.map((region) => {
+	const places = region.destinations.flatMap((slug) => {
+		const card = cardBySlug.get(slug);
+		const destination = getAllDestinations().find((d) => d.slug === slug);
+		return card && destination ? [{ ...card, icon: destination.icon }] : [];
+	});
+	const range =
+		region.time === 'travel'
+			? travelTimeRange(places.flatMap((p) => getAllDestinations().find((d) => d.slug === p.slug)?.geo.filter((g) => g.label === TRAVEL_TIME_LABEL).map((g) => g.value) ?? []))
+			: null;
+	const time = region.time === 'travel' ? (range ? `${range} by boat` : null) : region.time.label;
+	return { id: region.id, title: region.title, time, places };
+}).filter((region) => region.places.length > 0);
+const shortName = (name: string) => name.split('(')[0].trim();
+const regionTail = (region: string) => region.split('·').pop()?.trim() ?? region;
 
 // The design's hero photo isn't cleared for use (C-17): the site's own aerial
 // of the Pakleni islands, with contrast measured behind the text.
@@ -44,12 +68,73 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 			<DestinationFilters client:idle />
 		</PhotoHero>
 
-		<!-- Compact 2.0, phones: the chips move out of the hero into a row that sticks under the bar. -->
-		<div class="destinations__chips" data-sticky-top>
-			<DestinationFilters client:load />
+		<!-- Compact 2.0, phones: region chips that stick under the bar, then the places by region. -->
+		<div class="destinations__anchor" data-dest-anchor aria-hidden="true"></div>
+		<div class="destinations__chips" data-sticky-top data-arrive="body">
+			<div class="destinations__chip-row" role="group" aria-label="Show a region">
+				<button type="button" class="destinations__chip" aria-pressed="true" data-dest-region="">All</button>
+				{
+					regions.map((region) => (
+						<button type="button" class="destinations__chip" aria-pressed="false" data-dest-region={region.id} aria-controls={`dest-region-${region.id}`}>
+							{region.title}
+						</button>
+					))
+				}
+			</div>
 		</div>
-		<!-- The chips need JavaScript; without it the full list shows and the row would do nothing. -->
+		<!-- The chips need JavaScript; without it every region shows and the row would do nothing. -->
 		<noscript><style>.destinations__chips { display: none !important; }</style></noscript>
+
+		<div class="destinations-m" data-arrive="body" data-reveal>
+			{
+				regions.map((region) => (
+					<section class="destinations-m__reg" id={`dest-region-${region.id}`} data-dest-section={region.id} aria-labelledby={`dest-region-${region.id}-h`}>
+						<div class="destinations-m__head">
+							<h2 id={`dest-region-${region.id}-h`} class="destinations-m__h display">{region.title}</h2>
+							{region.time && (
+								<span class="destinations-m__time">
+									<span aria-hidden="true">•</span> {region.time}
+								</span>
+							)}
+						</div>
+						<ul class="destinations-m__grid" role="list">
+							{region.places.map((place, i) => (
+								<li class:list={{ 'is-wide': i === 0 && region.places.length % 2 === 1 }}>
+									<a class="dq" href={`/destinations/${place.slug}/`}>
+										<span class="dq__img">
+											{place.photo ? (
+												<img src={cardPhotoSrc(place.photo)} srcset={place.photo.srcset} sizes={region.places.length % 2 === 1 && i === 0 ? '100vw' : '50vw'} alt="" loading="lazy" decoding="async" />
+											) : (
+												<i class={`ti ti-${place.icon}`} aria-hidden="true" />
+											)}
+										</span>
+										<span class="dq__sub">{regionTail(place.region)}</span>
+										<h3 class="dq__name">{shortName(place.name)}</h3>
+										{place.travelTime && (
+											<span class="dq__time">
+												<i class="ti ti-speedboat" aria-hidden="true" />
+												<span class="sr-only">Boat time from Split: </span>
+												{place.travelTime}
+											</span>
+										)}
+										<span class="dq__count">
+											{place.tourCount} {place.tourCount === 1 ? 'tour' : 'tours'} ›
+										</span>
+									</a>
+								</li>
+							))}
+						</ul>
+					</section>
+				))
+			}
+
+			<aside class="destinations-m__cta" aria-labelledby="dest-cta-h">
+				<p class="destinations-m__cta-k">{HOME_PHONE.cta.kicker}</p>
+				<h2 id="dest-cta-h" class="destinations-m__cta-h display">{HOME_PHONE.cta.heading}</h2>
+				<p class="destinations-m__cta-s">{HOME_PHONE.cta.text}</p>
+				<a class="destinations-m__cta-btn" href={charterUrl()}>{HOME_PHONE.cta.label}</a>
+			</aside>
+		</div>
 
 		<div class="destinations">
 			<DestinationsCatalog client:visible destinations={cards} />
@@ -99,22 +184,41 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 			color: var(--color-text-secondary);
 		}
 		/* ---------- Compact 2.0, phones (board DestinationsCompactD) ---------- */
-		.destinations__chips {
+		.destinations__chips,
+		.destinations-m {
 			display: none;
 		}
 
 		@media (max-width: 768px) {
+			.destinations {
+				display: none;
+			}
+
 			.destinations__chips {
 				position: sticky;
 				top: var(--site-header-height);
 				z-index: 40;
 				display: block;
-				padding: var(--space-2) var(--page-gutter) 14px;
+				padding: var(--space-2) 0 14px;
 				background: var(--color-background-primary);
 				border-bottom: 1px solid var(--color-border-tertiary);
 			}
 
-			.destinations__chips :global(.chip) {
+			.destinations__chip-row {
+				display: flex;
+				gap: var(--space-2);
+				overflow-x: auto;
+				padding: 0 var(--page-gutter);
+				scroll-padding-inline: var(--page-gutter);
+				scrollbar-width: none;
+			}
+
+			.destinations__chip-row::-webkit-scrollbar {
+				display: none;
+			}
+
+			.destinations__chip {
+				flex: 0 0 auto;
 				height: 36px;
 				padding: 0 14px;
 				border: 1px solid var(--color-border-tertiary);
@@ -122,25 +226,152 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 				background: var(--color-background-primary);
 				box-shadow: var(--shadow-chip);
 				color: var(--color-text-primary);
+				font: inherit;
 				font-size: var(--font-size-sm);
 				font-weight: var(--font-weight-medium);
+				line-height: 1;
+				white-space: nowrap;
+				cursor: pointer;
 			}
 
-			.destinations__chips :global(.chip--pressed),
-			.destinations__chips :global(.chip--pressed:hover) {
+			.destinations__chip[aria-pressed='true'] {
 				border-color: var(--color-text-brand);
 				background: var(--color-text-brand);
 				color: var(--color-text-on-image);
 			}
 
-			.destinations__chips :global(.chip .ti) {
-				display: none;
+			.destinations__chip:focus-visible {
+				outline: 2px solid var(--color-focus-ring, var(--color-text-brand));
+				outline-offset: 2px;
 			}
 
-			/* "Not sure where to go?": the board's pale blue box, centred, one full-width button. */
-			.destinations__also {
+			.destinations-m {
+				display: block;
+				padding: 0 var(--page-gutter);
+			}
+
+			.destinations-m__reg {
+				margin-top: 32px;
+				scroll-margin-top: calc(var(--site-header-height) + 60px);
+			}
+
+			.destinations-m__reg:first-child {
+				margin-top: var(--space-4);
+			}
+
+			.destinations-m__head {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 4px var(--space-2);
+				margin-bottom: var(--space-3);
+			}
+
+			.destinations-m__h {
+				margin: 0;
+				font-size: 20px;
+				line-height: 1;
+				text-transform: uppercase;
+				color: var(--color-text-primary);
+			}
+
+			.destinations-m__time {
+				font-size: 13px;
+				line-height: 1;
+				color: var(--color-text-secondary);
+				white-space: nowrap;
+			}
+
+			.destinations-m__grid {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 20px var(--space-3);
+				margin: 0;
+				padding: 0;
+				list-style: none;
+			}
+
+			.destinations-m__grid > li.is-wide {
+				grid-column: 1 / -1;
+			}
+
+			.destinations-m__grid > li.is-wide .dq__img {
+				aspect-ratio: auto;
+				height: 200px;
+			}
+
+			.dq {
+				display: flex;
 				flex-direction: column;
-				align-items: stretch;
+				min-width: 0;
+				color: inherit;
+				text-decoration: none;
+			}
+
+			.dq__img {
+				position: relative;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				aspect-ratio: 4 / 3;
+				overflow: hidden;
+				border-radius: var(--radius-lg);
+				background: var(--color-background-photo-placeholder);
+			}
+
+			/* No photo yet (C-18): the blue gradient with the place's icon, as on the home page. */
+			.dq__img:not(:has(img)) {
+				background: var(--color-tile-fallback);
+			}
+
+			.dq__img img {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+			}
+
+			.dq__img .ti {
+				font-size: 40px;
+				color: var(--color-text-on-image-soft);
+			}
+
+			.dq__sub {
+				margin: 10px 0 2px;
+				font-size: 10px;
+				font-weight: var(--font-weight-semibold);
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				color: var(--color-text-secondary);
+			}
+
+			.dq__name {
+				margin: 0;
+				font-size: 15px;
+				font-weight: var(--font-weight-semibold);
+				line-height: 1.2;
+				color: var(--color-text-primary);
+			}
+
+			.dq__time {
+				display: inline-flex;
+				align-items: center;
+				gap: 4px;
+				margin-top: 2px;
+				font-size: 12px;
+				color: var(--color-text-secondary);
+			}
+
+			.dq__count {
+				margin-top: 6px;
+				font-size: 12px;
+				font-weight: var(--font-weight-semibold);
+				color: var(--color-text-brand);
+			}
+
+			/* "Can't pick one?": the board's pale blue box, one full-width orange button. */
+			.destinations-m__cta {
 				margin-top: 40px;
 				padding: var(--space-6) var(--space-4);
 				border-radius: var(--radius-xl);
@@ -148,24 +379,63 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 				text-align: center;
 			}
 
-			.destinations__also-title {
-				margin: 0 0 var(--space-2);
-				font-family: var(--font-display);
+			.destinations-m__cta-k {
+				margin: 0 0 6px;
+				font-size: 12px;
+				font-weight: var(--font-weight-semibold);
+				letter-spacing: 0.12em;
+				text-transform: uppercase;
+				color: var(--color-text-brand);
+			}
+
+			.destinations-m__cta-h {
+				margin: 0;
 				font-size: 20px;
-				font-weight: var(--font-weight-bold);
 				line-height: 1;
 				text-transform: uppercase;
+				color: var(--color-text-primary);
 			}
 
-			.destinations__also-text {
-				margin-bottom: var(--space-2);
+			.destinations-m__cta-s {
+				margin: var(--space-2) 0 var(--space-4);
 				font-size: var(--font-size-sm);
+				line-height: var(--line-height-relaxed);
+				color: var(--color-text-secondary);
 			}
 
-			.destinations__also :global(a) {
+			.destinations-m__cta-btn {
+				display: flex;
+				align-items: center;
 				justify-content: center;
-				min-height: 48px;
+				height: 48px;
+				border-radius: var(--radius-lg);
+				background: var(--color-cta-on-image);
+				color: var(--color-text-on-image);
+				font-weight: var(--font-weight-semibold);
+				text-decoration: none;
 			}
 		}
 	}
 </style>
+
+
+<script>
+	// Region chips (phones): show one region, then bring the list's top under the stuck chips.
+	const row = document.querySelector<HTMLElement>('.destinations__chip-row');
+	const anchor = document.querySelector<HTMLElement>('[data-dest-anchor]');
+	row?.addEventListener('click', (event) => {
+		const chip = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-dest-region]');
+		if (!chip || chip.getAttribute('aria-pressed') === 'true') return;
+		const id = chip.dataset.destRegion ?? '';
+		for (const other of row.querySelectorAll('[data-dest-region]')) other.setAttribute('aria-pressed', String(other === chip));
+		for (const section of document.querySelectorAll<HTMLElement>('[data-dest-section]')) section.hidden = id !== '' && section.dataset.destSection !== id;
+		if (anchor) {
+			const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-header-height')) || 56;
+			const top = Math.max(0, window.scrollY + anchor.getBoundingClientRect().top - header);
+			if (Math.abs(window.scrollY - top) > 1) {
+				const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+				window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+			}
+		}
+	});
+</script>

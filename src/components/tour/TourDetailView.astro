@@ -98,7 +98,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 	<Breadcrumb items={crumbs} />
 	<ImageGallery client:visible photos={galleryPhotos} tags={heroTags} />
 
-	<div class="tour__layout">
+	<div class="tour__layout" data-arrive="body" data-reveal>
 		<div class="tour__main">
 			<h1 class="tour__title">{tour.title}</h1>
 			<p class="tour__meta">
@@ -346,6 +346,18 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 			}
 		</p>
 		{asideFeeLine && <p>{asideFeeLine}</p>}
+		{
+			/* Board TourCompactD .ct-book-p a: the private price under the group price. */
+			!asideFeeLine && fromAmount !== null && secondary?.price && (
+				<p>
+					<a class="tour__bar-private" href={secondary.href}>
+						<i class="ti ti-crown" aria-hidden="true" />
+						Private from {secondary.price}
+						<span class="tour__cta-unit">/ boat</span>
+					</a>
+				</p>
+			)
+		}
 	</MobileActionBar>
 </article>
 
@@ -810,6 +822,25 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 			.tour__aside { order: 7; }
 			.tour__section--faq { order: 8; }
 			.tour__section--note { order: 9; }
+
+			.tour :global(.tour__bar-private) {
+				display: inline-flex;
+				align-items: center;
+				gap: 4px;
+				font-size: 12px;
+				color: var(--color-category-private-text);
+				text-decoration: none;
+				white-space: nowrap;
+			}
+
+			/* Full width in the column: the facts row centres on the screen, the hairlines and the booking card span it (board .ct-bk). */
+			.tour__layout {
+				align-items: stretch;
+			}
+
+			.tour__aside {
+				align-self: stretch;
+			}
 
 			/* Hairlines between sections; Not included pairs with Included under one line. */
 			.tour__section {

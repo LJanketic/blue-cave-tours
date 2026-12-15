@@ -641,5 +641,50 @@ onBeforeUnmount(() => {
 			border-radius: 0;
 		}
 	}
+
+	/* Arrival (board DestDetailCompactH dd8In / dd8Zoom): the photo settles in, then the thumbnails one by one. */
+	@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+		.gallery-ui--compact .gallery-ui__hero-wrap {
+			animation: gallery-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s backwards;
+		}
+
+		.gallery-ui--compact .gallery-ui__hero img {
+			animation: gallery-zoom 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumbs li {
+			animation: gallery-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s backwards;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumbs li:nth-child(2) {
+			animation-delay: 0.48s;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumbs li:nth-child(3) {
+			animation-delay: 0.56s;
+		}
+	}
+
+	@keyframes gallery-in {
+		from {
+			opacity: 0;
+			transform: translateY(18px) scale(0.97);
+		}
+
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	@keyframes gallery-zoom {
+		from {
+			transform: scale(1.12);
+		}
+
+		to {
+			transform: none;
+		}
+	}
 }
 </style>

@@ -180,10 +180,56 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 				color: var(--color-text-on-image);
 				text-shadow: var(--text-shadow-hero);
 			}
-
 		}
 
+	/* Arrival (board .ct-hero ctDrop): the photo pours down from under the bar, the name rises in.
+	   A clip, not a height change, so nothing below moves. */
+	@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+		.tour-hero-c {
+			animation: tour-hero-pour 1s cubic-bezier(0.25, 0.7, 0.2, 1) backwards;
+		}
+
+		.tour-hero-c__track {
+			animation: tour-hero-drop 1.2s cubic-bezier(0.2, 0.75, 0.2, 1) backwards;
+		}
+
+		.tour-hero-c__title {
+			animation: tour-hero-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.75s backwards;
+		}
 	}
+
+	@keyframes tour-hero-pour {
+		from {
+			clip-path: inset(0 0 calc(100% - var(--site-header-height) - 1px) 0);
+		}
+
+		to {
+			clip-path: inset(0);
+		}
+	}
+
+	@keyframes tour-hero-drop {
+		from {
+			transform: translateY(-60px) scale(1.06);
+		}
+
+		to {
+			transform: none;
+		}
+	}
+
+	@keyframes tour-hero-rise {
+		from {
+			opacity: 0;
+			transform: translateY(16px);
+		}
+
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+}
 </style>
 
 <script>
