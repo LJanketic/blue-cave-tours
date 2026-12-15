@@ -89,8 +89,7 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 				img.src = img.getAttribute('data-src') || '';
 			}
 			var title = root.querySelector('.hm-intro__title');
-			var frame = root.querySelector('.hm-intro__frame');
-			// Where the flown title and the settled photo land: the strip's own title and photo.
+				// Where the flown title and the settled photo land: the strip's own title and photo.
 			var align = function () {
 				var target = document.querySelector('.home-m__strip-title');
 				var stripImg = document.querySelector('.home-m__photo img');
@@ -314,7 +313,7 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 				line-height: 0.9;
 				text-transform: uppercase;
 				color: var(--color-text-on-image);
-				filter: drop-shadow(0 2px 14px rgba(6, 24, 40, 0.45));
+				filter: drop-shadow(0 2px 14px var(--color-shadow-text-on-photo));
 				transform-origin: 0 0;
 				transition: transform 1.6s cubic-bezier(0.65, 0, 0.35, 1);
 			}
@@ -410,7 +409,7 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 				width: 1px;
 				height: 48px;
 				overflow: hidden;
-				background: rgba(255, 255, 255, 0.35);
+				background: var(--color-line-on-photo);
 			}
 
 			.hm-intro__hint-line > span {
@@ -427,7 +426,7 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 				font: var(--font-weight-semibold) 11px/1 var(--font-sans);
 				letter-spacing: 0.16em;
 				text-transform: uppercase;
-				text-shadow: 0 1px 8px rgba(6, 24, 40, 0.45);
+				text-shadow: 0 1px 8px var(--color-shadow-text-on-photo);
 			}
 
 			.hm-intro__hint:focus-visible {
