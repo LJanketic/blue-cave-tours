@@ -642,6 +642,10 @@ const titleSegment = `${destination.name} boat trips from Split`;
 				aspect-ratio: 1;
 			}
 
+			.dest__nearby-grid :global(.dt-compact)::after {
+				background: var(--color-overlay-tile-tall);
+			}
+
 			.dest__layout {
 				grid-template-columns: minmax(0, 1fr) 300px;
 				column-gap: 40px;

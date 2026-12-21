@@ -1558,6 +1558,10 @@ const phoneRegions = await Promise.all(
 			.home-m__row--region {
 				grid-template-columns: repeat(3, minmax(0, 1fr));
 			}
+
+			.home-m__row--region :global(.home-tile__img)::after {
+				background: var(--color-overlay-tile-tall);
+			}
 		}
 
 		@media (prefers-reduced-motion: reduce) {
