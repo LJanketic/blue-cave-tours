@@ -185,7 +185,7 @@ Content stays ours.
 - `data-reveal-into` lets the tour page's main column reveal its sections on desktop.
 - The tour hero's pour plays at every width.
 
-**Left in the tree, now unused** (cleanup PR later): HeroCarousel, PopularTours, DestinationTile, DestinationsCatalog (+ `destinations-catalog-state.ts`), DestinationFilters, DestinationGlance, and the TRUST/TYPE/HERO_SLIDES marketing data.
+**Removed 21 Dec (no importers left):** HeroCarousel, PopularTours, DestinationTile, DestinationsCatalog, DestinationFilters, `destinations-catalog-state.ts`. DestinationGlance stays, for when the operator gives the months. HERO_SLIDES, HERO_CTAS, TRUST_ITEMS, CTA_BAND and DESTINATIONS_INTRO in `marketing.ts` aren't shown anywhere now (HERO_SLIDES still has a copy test); left for a later pass.
 
 **Checks**: `pnpm check` clean, `pnpm test` 768/768, `pnpm build` OK (with PUBLIC_SITE_URL set).
 
@@ -201,9 +201,10 @@ Content stays ours.
 - Crown hover colour on "Private experience" was overridden by the every-width colour rule.
 - **Pre-existing on main, fixed too:** the home "Group" chip left private-only tours showing (page-scoped selector couldn't match TourTileCompact's elements); HomeIntro's pending timers could re-add `hm-intro-out` after finishing.
 
-**Open, not fixed:**
-- Tour page image weight on desktop: about 830 KB against 169 KB on main, measured on the dev server. The hero loads every slide at window width. This needs measuring on a build; a likely fix is deferring slides after the first.
-- Home tour grid is 3 × 3 with one empty slot (7 tours); filling it would mean spanning the "Build your own" card, which misplaces under the chips.
+**Follow-up, 21 Dec (`feat/desktop-2-finish`):**
+- Tour page images, production build, 1280 at 1x, first load without scrolling: Blue Cave 173 KB on main, 850 KB before, 212 KB now. Two causes: every full-width slide loaded, and the hidden old gallery fetched a second copy of the first photo. The later slides now wait for the pointer, focus, a touch or a scroll (desktop only); the hidden gallery is gone from the tour page.
+- Home tour grid: one card is drawn wider so the last row is always full. "Build your own" under All and Private; the first group tour under Group. The spans are counted from the catalog.
+- Tour page, 769–1024 px: the name sits above the photo buttons (it ran into them at 769), and the meeting point wraps in its tile.
 
 **Verified:** phones (390, 360) byte-identical to main on 15 pages, reduced motion, with islands hydrated on both; `/book/*` identical at 390 and 1280; axe 0 violations at 1280/390 on four pages (QA reviewer); no console errors or failed requests (Chromium, WebKit).
 
