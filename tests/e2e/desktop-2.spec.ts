@@ -58,8 +58,8 @@ test('home: the chips filter the rows and stick under the bar', async ({ page })
 	await expect(page.locator('.home-m__sec--tours [data-group]:not([data-private])').first()).toBeHidden();
 	await page.mouse.wheel(0, 900);
 	await expect(page.locator('.home-m__chips')).toHaveClass(/is-stuck/);
-	const chips = await box(page, '.home-m__chips');
-	expect(chips.y).toBeLessThanOrEqual(76);
+	// Polled: the chip's own smooth scroll can still be running when the wheel turns.
+	await expect.poll(async () => (await box(page, '.home-m__chips')).y).toBeLessThanOrEqual(76);
 });
 
 for (const width of [1280, 820]) {

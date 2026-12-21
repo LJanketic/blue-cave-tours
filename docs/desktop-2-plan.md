@@ -205,6 +205,8 @@ Content stays ours.
 - Tour page images, production build, 1280 at 1x, first load without scrolling: Blue Cave 173 KB on main, 850 KB before, 212 KB now. Two causes: every full-width slide loaded, and the hidden old gallery fetched a second copy of the first photo. The later slides now wait for the pointer, focus, a touch or a scroll (desktop only); the hidden gallery is gone from the tour page.
 - Home tour grid: one card is drawn wider so the last row is always full. "Build your own" under All and Private; the first group tour under Group. The spans are counted from the catalog.
 - Tour page, 769–1024 px: the name sits above the photo buttons (it ran into them at 769), and the meeting point wraps in its tile.
+- Tour hero above 768 px: the shade reaches past the small line over the name, which fell under 4.5:1 on pale photos. The contrast spec for text on photos now also runs at 820 and 1280.
+- `home-contrast.spec.ts` is gone (it measured the removed carousel and photo CTA band), and `/destinations/` left the photo-hero spec (no photo in its head any more).
 
 **Verified:** phones (390, 360) byte-identical to main on 15 pages, reduced motion, with islands hydrated on both; `/book/*` identical at 390 and 1280; axe 0 violations at 1280/390 on four pages (QA reviewer); no console errors or failed requests (Chromium, WebKit).
 

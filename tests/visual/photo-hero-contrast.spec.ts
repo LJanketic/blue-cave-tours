@@ -7,10 +7,11 @@ import { photoTextContrast } from './contrast';
  * pixel behind them, at 1280 and 1920px.
  *   pnpm test:visual photo-hero-contrast --project=chromium
  */
-const PAGES = ['/tours/', '/destinations/', '/about/'];
+const PAGES = ['/tours/', '/about/'];
 
 // Compact 2.0: at ≤ 768 px these heroes are a pale band with dark text and no photo (PhotoHero `compact`), so
 // they're checked by axe at phone width (tests/e2e/compact-2.spec.ts); only the desktop photo is measured here.
+// Desktop 2.0: /destinations/ has no photo in its head at any width, so it isn't in the list.
 for (const path of PAGES) {
 	for (const width of [1280, 1920]) {
 		test(`${path} hero text is readable at ${width}px`, async ({ page }) => {

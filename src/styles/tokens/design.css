@@ -296,6 +296,7 @@
 	/* [DEVIATE, a11y] tour page photo on phones: the board fades .45 → 0 over 170px; the title block sits
 	   66–160px up, so the scrim holds ≥ .7 to 170px before fading out. */
 	--color-overlay-hero-compact: linear-gradient(0deg, rgba(4, 20, 36, 0.88) 0, rgba(4, 20, 36, 0.72) 170px, rgba(4, 20, 36, 0) 240px);
+	--color-overlay-hero-wide: linear-gradient(0deg, rgba(4, 20, 36, 0.88) 0, rgba(4, 20, 36, 0.68) 325px, rgba(4, 20, 36, 0) 480px); /* tour hero above 768 px: the title block sits higher */
 	--color-sea-band: linear-gradient(180deg, var(--palette-sea-100) 0, rgba(232, 244, 248, 0) 100%); /* compact page heads */
 	--color-dot-inactive: rgba(255, 255, 255, 0.35); /* gallery dots */
 	--shadow-chip: 0 1px 2px rgba(10, 42, 64, 0.06), 0 3px 8px rgba(10, 42, 64, 0.08); /* Compact 2.0 filter chips */

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { photoTextContrast } from './contrast';
 
 /*
- * Compact 2.0 phones (≤ 768 px): the text that sits on photos. The home strip's wordmark, home tour tiles, destination tiles and the tour
+ * Compact 2.0 on phones, and Desktop 2.0 at 820 and 1280 px: the text that sits on photos. The home strip's wordmark, home tour tiles, destination tiles and the tour
  * page's photo hero. Worst case, like the other contrast specs: white text (at its own alpha) against the lightest
  * pixel under its box, text shadows ignored. WCAG 1.4.3 thresholds: 3:1 for large text (≥ 24 px, or ≥ 18.66 px
  * bold), else 4.5:1. Text on solid colour is axe's job (tests/e2e/compact-2.spec.ts).
@@ -86,8 +86,10 @@ async function measure(el: Locator, pill: boolean): Promise<{ label: string; rat
 for (const viewport of [
 	{ width: 360, height: 740 },
 	{ width: 390, height: 844 },
+	{ width: 820, height: 1000 },
+	{ width: 1280, height: 900 },
 ]) {
-	test(`phone text on photos is readable at ${viewport.width}px`, async ({ page }) => {
+	test(`text on photos is readable at ${viewport.width}px`, async ({ page }) => {
 		test.setTimeout(300_000);
 		await page.setViewportSize(viewport);
 		await page.emulateMedia({ reducedMotion: 'reduce' });

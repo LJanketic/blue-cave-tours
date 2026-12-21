@@ -224,6 +224,12 @@ const real = photos.filter((photo) => photo.src);
 			height: 200px;
 		}
 
+		/* The small line sits up to 320 px above the foot here: the shade reaches past it (4.5:1 on any photo). */
+		.tour-hero-c::after {
+			height: 480px;
+			background: var(--color-overlay-hero-wide);
+		}
+
 		/* Short windows: the title and the photo controls stay above the fold. */
 		@media (max-height: 700px) {
 			.tour-hero-c {
@@ -244,6 +250,7 @@ const real = photos.filter((photo) => photo.src);
 		}
 
 		.tour-hero-c__eyebrow {
+			width: fit-content;
 			margin-bottom: 12px;
 			font-size: 13px;
 		}
