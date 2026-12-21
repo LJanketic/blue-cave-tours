@@ -475,7 +475,9 @@ const action = { href: '/tours/', label: 'Book now' };
 				color: var(--color-text-on-image);
 			}
 
-			.site-header.on-photo .site-header__logo {
+			/* Keyboard focus brings it back (white over the photo), so focus never lands on an invisible link.
+			   :where() keeps the old weight, so the compact-hero rule below still wins. */
+			.site-header.on-photo .site-header__logo:where(:not(:focus-visible)) {
 				opacity: 0;
 				transform: translateY(-6px);
 				pointer-events: none;
