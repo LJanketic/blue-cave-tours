@@ -233,7 +233,8 @@ onBeforeUnmount(() => {
 			<ol v-if="compact && count > 1" class="gallery-ui__dots" aria-hidden="true">
 				<li v-for="(photo, position) in realPhotos" :key="photo.src" :class="{ 'is-on': position === index }"></li>
 			</ol>
-			<ul v-if="count > 1" class="gallery-ui__strip" role="list">
+			<!-- Firefox loads lazy photos inside a closed dialog: the viewer alone waits until it opens. -->
+			<ul v-if="count > 1 && (opened || !dialogOnly)" class="gallery-ui__strip" role="list">
 				<li v-for="(photo, position) in realPhotos" :key="photo.src">
 					<button
 						type="button"

@@ -252,7 +252,8 @@ test('destination on a tablet: tour names in the card are whole', async ({ page 
 
 test('tour: the count opens the photos full screen at the one on show', async ({ page }) => {
 	const requests: string[] = [];
-	page.on('request', (request) => request.resourceType() === 'image' && requests.push(request.url()));
+	// Firefox also reports the tab icons.
+	page.on('request', (request) => request.resourceType() === 'image' && !/\/(favicon|apple-touch-icon)/.test(request.url()) && requests.push(request.url()));
 	await page.goto('/tours/blue-cave-hvar-5-islands/', { waitUntil: 'load' });
 	await page.waitForTimeout(800);
 	expect(requests).toHaveLength(1); // the viewer costs no photo until it opens
@@ -290,7 +291,7 @@ test('short wide windows: the chips scroll away, and so does the bar on Destinat
 	await page.setViewportSize({ width: 1000, height: 440 });
 	for (const [route, chips] of [['/', '.home-m__chips'], ['/destinations/', '.destinations__chips']]) {
 		await page.goto(route);
-		await page.mouse.wheel(0, 900);
+		await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' })); // one wheel step is capped in Firefox
 		await expect.poll(async () => { const b = await box(page, chips); return b.y + b.height; }).toBeLessThanOrEqual(0);
 		await expect(page.locator('#site-header')).not.toHaveClass(/is-joined/);
 	}
