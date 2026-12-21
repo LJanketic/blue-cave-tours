@@ -637,6 +637,11 @@ const titleSegment = `${destination.name} boat trips from Split`;
 		}
 
 		@media (min-width: 769px) and (max-width: 1024px) {
+			/* Narrow cards: tall enough for the text to clear the tour count. */
+			.dest__nearby-grid :global(.dt-compact) {
+				aspect-ratio: 1;
+			}
+
 			.dest__layout {
 				grid-template-columns: minmax(0, 1fr) 300px;
 				column-gap: 40px;

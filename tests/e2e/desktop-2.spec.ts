@@ -215,6 +215,18 @@ test('destination: gallery grid, tours card at the right, the lightbox opens', a
 	await expect(page.locator('.gallery-ui__dialog')).toBeHidden();
 });
 
+test('destination on a tablet: the nearby cards’ text clears the tour count', async ({ page }) => {
+	await page.setViewportSize({ width: 769, height: 1000 });
+	await page.goto('/destinations/hvar/');
+	const cards = page.locator('.dest__nearby-grid .dt-compact');
+	expect(await cards.count()).toBeGreaterThan(0);
+	for (const card of await cards.all()) {
+		const count = (await card.locator('.dt-compact__count').boundingBox())!;
+		const text = (await card.locator('.dt-compact__txt').boundingBox())!;
+		expect(text.y).toBeGreaterThanOrEqual(count.y + count.height);
+	}
+});
+
 test('checkout keeps its own bar height', async ({ page }) => {
 	await page.goto('/book/blue-cave-hvar-5-islands/group/');
 	await expect(page.locator('#site-header')).toHaveCount(0);

@@ -298,6 +298,17 @@ const real = photos.filter((photo) => photo.src);
 		}
 	}
 
+	/* Tablets: a size down, so the longest name keeps to the column. */
+	@media (min-width: 769px) and (max-width: 1024px) {
+		.tour-hero-c__title {
+			max-width: min(720px, calc(100% - 2 * var(--page-gutter-wide)));
+		}
+
+		.tour-hero-c__name {
+			font-size: 68px;
+		}
+	}
+
 	/* Tablets: a long name reaches the photo buttons, so it sits on its own line above them. */
 	@media (min-width: 769px) and (max-width: 1024px) and (min-height: 501px) {
 		.tour-hero-c__title {
