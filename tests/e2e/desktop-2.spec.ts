@@ -227,6 +227,76 @@ test('destination on a tablet: the nearby cards’ text clears the tour count', 
 	}
 });
 
+test('destination: the tours card is pinned only when all of it fits; the private link is at its foot', async ({ page }) => {
+	await page.goto('/destinations/hvar/');
+	const card = page.locator('#tours');
+	const link = card.getByRole('link', { name: 'Plan a private experience' });
+	await expect(link).toHaveAttribute('href', '/private-charter/?tour=create-perfect-day-private');
+	const height = (await card.boundingBox())!.height;
+	await page.setViewportSize({ width: 1280, height: Math.ceil(height) + 60 });
+	await expect(card).not.toHaveCSS('position', 'sticky');
+	await link.focus();
+	await expect(link).toBeInViewport({ ratio: 1 });
+	await page.setViewportSize({ width: 1280, height: Math.ceil(height) + 140 });
+	await expect(card).toHaveCSS('position', 'sticky');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(link).toBeHidden();
+});
+
+test('destination on a tablet: tour names in the card are whole', async ({ page }) => {
+	await page.setViewportSize({ width: 769, height: 1000 });
+	await page.goto('/destinations/hvar/');
+	const cut = await page.locator('#tours .tc-compact__name').evaluateAll((els) => els.filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth).length);
+	expect(cut).toBe(0);
+});
+
+test('tour: the count opens the photos full screen at the one on show', async ({ page }) => {
+	const requests: string[] = [];
+	page.on('request', (request) => request.resourceType() === 'image' && requests.push(request.url()));
+	await page.goto('/tours/blue-cave-hvar-5-islands/', { waitUntil: 'load' });
+	await page.waitForTimeout(800);
+	expect(requests).toHaveLength(1); // the viewer costs no photo until it opens
+	await page.getByRole('button', { name: 'Next photo' }).click();
+	const open = page.locator('[data-hero-open]');
+	await expect(open).toHaveText(/^\s*2 \/ 4/);
+	const dialog = page.locator('.gallery-ui__dialog');
+	await open.click();
+	await expect(dialog).toBeVisible();
+	await expect(dialog.locator('.gallery-ui__position')).toHaveText('2 / 4');
+	await expect.poll(() => dialog.locator('.gallery-ui__full').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(open).toBeFocused();
+	await page.keyboard.press('Space');
+	await expect(dialog).toBeVisible();
+});
+
+test('tour: a single photo opens too', async ({ page }) => {
+	await page.goto('/tours/blue-lagoon-morning/');
+	await page.getByRole('button', { name: 'View photo' }).click();
+	await expect(page.locator('.gallery-ui__position')).toHaveText('1 / 1');
+});
+
+test('tour: keyboard focus on the photo strip shows a ring', async ({ page }) => {
+	await page.goto('/tours/blue-cave-hvar-5-islands/');
+	const ring = page.locator('.tour-hero-c__ring');
+	await expect(ring).toBeHidden();
+	await page.keyboard.press('Tab');
+	for (let i = 0; i < 15 && !(await page.locator('[data-hero-track]').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+	await expect(ring).toBeVisible();
+});
+
+test('short wide windows: the chips scroll away, and so does the bar on Destinations', async ({ page }) => {
+	await page.setViewportSize({ width: 1000, height: 440 });
+	for (const [route, chips] of [['/', '.home-m__chips'], ['/destinations/', '.destinations__chips']]) {
+		await page.goto(route);
+		await page.mouse.wheel(0, 900);
+		await expect.poll(async () => { const b = await box(page, chips); return b.y + b.height; }).toBeLessThanOrEqual(0);
+		await expect(page.locator('#site-header')).not.toHaveClass(/is-joined/);
+	}
+	expect((await box(page, '#site-header')).y).toBeLessThan(0);
+});
+
 test('checkout keeps its own bar height', async ({ page }) => {
 	await page.goto('/book/blue-cave-hvar-5-islands/group/');
 	await expect(page.locator('#site-header')).toHaveCount(0);

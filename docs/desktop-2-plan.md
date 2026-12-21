@@ -207,6 +207,10 @@ Content stays ours.
 - Tour page, 769–1024 px: the name sits above the photo buttons (it ran into them at 769), and the meeting point wraps in its tile.
 - Tour hero above 768 px: the shade reaches past the small line over the name, which fell under 4.5:1 on pale photos. The contrast spec for text on photos now also runs at 820 and 1280.
 - `home-contrast.spec.ts` is gone (it measured the removed carousel and photo CTA band), and `/destinations/` left the photo-hero spec (no photo in its head any more).
+- Second review, 21 Dec. The white nav links are at least 4.5:1 on every photo above 768 px (`nav-contrast.spec.ts`: every tour slide, home, Tours, About at 820, 1280 and 1920).
+- Destination pages: the tours card is pinned only while all of it fits in the window, "Plan a private experience" is back at its foot (desktop), and tour names are whole on tablets.
+- Tour photos open full screen again on desktop, from the count on the photo; no photo loads for it until then. The strip shows a focus ring, and a failed photo no longer shows its alt text.
+- Windows wider than 768 and up to 480 px tall: the chips on home and Destinations scroll away, and so does the bar on Destinations.
 
 **Verified:** phones (390, 360) byte-identical to main on 15 pages, reduced motion, with islands hydrated on both; `/book/*` identical at 390 and 1280; axe 0 violations at 1280/390 on four pages (QA reviewer); no console errors or failed requests (Chromium, WebKit).
 
