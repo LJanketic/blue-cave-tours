@@ -543,6 +543,14 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 				grid-row: auto;
 			}
 		}
+
+		/* Short windows: nothing pins (the bar doesn't either). */
+		@media (min-width: 769px) and (max-height: 480px) {
+			.destinations__chips,
+			.destinations-m__label {
+				position: static;
+			}
+		}
 	}
 </style>
 
