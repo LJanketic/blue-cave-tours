@@ -1455,6 +1455,11 @@ const phoneRegions = await Promise.all(
 				height: 380px;
 			}
 
+			/* These tiles are shorter and narrower, so their text starts higher: so does the shade. */
+			.home-m__row--region :global(.home-tile__img)::after {
+				background: var(--color-overlay-tile-tall);
+			}
+
 			.home-m__spot {
 				height: auto;
 			}
@@ -1557,10 +1562,6 @@ const phoneRegions = await Promise.all(
 
 			.home-m__row--region {
 				grid-template-columns: repeat(3, minmax(0, 1fr));
-			}
-
-			.home-m__row--region :global(.home-tile__img)::after {
-				background: var(--color-overlay-tile-tall);
 			}
 		}
 
