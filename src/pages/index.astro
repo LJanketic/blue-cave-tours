@@ -1331,6 +1331,12 @@ const phoneRegions = await Promise.all(
 				line-height: 0.9;
 			}
 
+			/* Behind the white nav links: the shade holds past them, then fades. */
+			.home-m__strip::before {
+				height: 160px;
+				background: var(--color-overlay-bar-wide);
+			}
+
 			.home-m__chips {
 				gap: 10px;
 				padding-top: 20px;
