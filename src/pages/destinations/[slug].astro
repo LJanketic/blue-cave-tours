@@ -19,6 +19,9 @@ export const prerender = true;
  */
 import { pageTitle } from '../../config/site';
 import SiteLayout from '../../layouts/SiteLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import CrownIcon from '../../components/ui/CrownIcon.astro';
+import { charterUrl } from '../../config/routes';
 import ImageGallery, { type GalleryTag } from '../../components/vue/ImageGallery.vue';
 import Breadcrumb from '../../components/ui/Breadcrumb.astro';
 import SectionHeader from '../../components/ui/SectionHeader.astro';
@@ -205,6 +208,10 @@ const titleSegment = `${destination.name} boat trips from Split`;
 							))
 						}
 					</ul>
+					<Button href={charterUrl()} variant="secondary" block class="dest__private">
+						<CrownIcon slot="icon" />
+						Plan a private experience
+					</Button>
 				</section>
 			</div>
 		</div>
@@ -212,6 +219,18 @@ const titleSegment = `${destination.name} boat trips from Split`;
 		<MobileActionBar target="tours" label="View tours" icon="arrow-down" compact />
 	</main>
 </SiteLayout>
+
+<script>
+	// The tours card is pinned beside the page only while all of it fits in the window (20 px spare at the foot).
+	const card = document.getElementById('tours');
+	if (card) {
+		const PINNED_TOP = 100;
+		const sync = () => card.classList.toggle('is-pinned', card.offsetHeight + PINNED_TOP + 20 <= window.innerHeight);
+		new ResizeObserver(sync).observe(card);
+		window.addEventListener('resize', sync);
+		sync();
+	}
+</script>
 
 <style>
 	@layer pages {
@@ -619,8 +638,14 @@ const titleSegment = `${destination.name} boat trips from Split`;
 			}
 
 			.dest__tours-row :global(.tc-compact__name) {
+				/* The whole name: the narrow card would cut it off after two lines. */
+				display: block;
 				margin-top: 0;
 				font-size: 15px;
+			}
+
+			#tours :global(.dest__private) {
+				margin-top: 20px;
 			}
 
 			.dest__tours-row :global(.tc-compact__meta),
@@ -629,10 +654,18 @@ const titleSegment = `${destination.name} boat trips from Split`;
 			}
 		}
 
+		/* Pinned only while the whole card fits under the bar (script below): a taller one would keep its last tours
+		   out of reach until the page's end. */
 		@media (min-width: 769px) and (min-height: 481px) {
-			#tours {
+			#tours:global(.is-pinned) {
 				position: sticky;
 				top: 100px;
+			}
+		}
+
+		@media (max-width: 768px) {
+			#tours :global(.dest__private) {
+				display: none;
 			}
 		}
 
@@ -649,6 +682,16 @@ const titleSegment = `${destination.name} boat trips from Split`;
 			.dest__layout {
 				grid-template-columns: minmax(0, 1fr) 300px;
 				column-gap: 40px;
+			}
+
+			/* A smaller photo leaves the names room. */
+			.dest__tours-row :global(.tc-compact) {
+				grid-template-columns: 84px minmax(0, 1fr);
+			}
+
+			.dest__tours-row :global(.tc-compact__img) {
+				width: 84px;
+				height: 84px;
 			}
 		}
 	}
