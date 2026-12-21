@@ -103,6 +103,67 @@ test('tour: the hero under the bar, the photo buttons, a sticky booking card', a
 	await expect(page.locator('.mobile-action-bar__link').first()).toBeHidden();
 });
 
+test.describe('tour: the photos after the first wait for the visitor', () => {
+	const TOUR = '/tours/blue-cave-hvar-5-islands/';
+	const loaded = (page: Page) =>
+		page.locator('[data-hero-track] img').evaluateAll((els) => (els as HTMLImageElement[]).map((el) => el.hasAttribute('src') && el.complete && el.naturalWidth > 0));
+
+	test('only the first loads with the page; the pointer on the hero fetches the next', async ({ page }) => {
+		await page.goto(TOUR, { waitUntil: 'load' });
+		await page.waitForTimeout(1000);
+		const before = await loaded(page);
+		expect(before.length).toBeGreaterThan(2);
+		expect(before).toEqual(before.map((_, i) => i === 0));
+		// Every slide keeps its full width while it waits, so the strip doesn't change size later.
+		const widths = await page.locator('[data-hero-track] img').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+		expect(new Set(widths).size).toBe(1);
+		await page.mouse.move(600, 300);
+		await page.mouse.move(620, 320);
+		await expect.poll(async () => (await loaded(page))[1]).toBe(true);
+	});
+
+	test('Next pressed without warning shows a loaded photo; quick presses add up', async ({ page }) => {
+		await page.goto(TOUR);
+		const next = page.locator('[data-hero-step="1"]');
+		await next.dispatchEvent('click');
+		await expect(page.locator('[data-hero-pos]')).toHaveText('2');
+		expect((await loaded(page))[1]).toBe(true);
+		await page.waitForTimeout(800);
+		await next.dispatchEvent('click');
+		await next.dispatchEvent('click');
+		await expect(page.locator('[data-hero-pos]')).toHaveText('4');
+	});
+
+	test('Previous wraps to the last photo, and the keyboard gets to the next', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(TOUR);
+		const count = await page.locator('[data-hero-track] img').count();
+		await page.locator('[data-hero-step="-1"]').press('Enter');
+		await expect(page.locator('[data-hero-pos]')).toHaveText(String(count));
+		await expect.poll(async () => (await loaded(page))[count - 1]).toBe(true);
+		await page.locator('[data-hero-step="1"]').press('Enter');
+		await expect(page.locator('[data-hero-pos]')).toHaveText('1');
+		await page.locator('[data-hero-track]').focus();
+		await expect.poll(async () => (await loaded(page))[1]).toBe(true);
+	});
+
+	test('without JavaScript every photo stays in the strip', async ({ browser }) => {
+		const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
+		const page = await context.newPage();
+		await page.goto(TOUR);
+		const images = page.locator('[data-hero-track] img');
+		expect(await images.count()).toBeGreaterThan(2);
+		for (const image of await images.all()) await expect(image).toHaveAttribute('src', /.+/);
+		await context.close();
+	});
+
+	test('phones keep the browser’s own lazy loading', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(TOUR);
+		for (const image of await page.locator('[data-hero-track] img').all()) await expect(image).toHaveAttribute('src', /.+/);
+	});
+});
+
 test('destination: gallery grid, tours card at the right, the lightbox opens', async ({ page }) => {
 	await page.goto('/destinations/blue-cave/');
 	expect(await page.evaluate(() => document.querySelectorAll('h1').length)).toBe(1);

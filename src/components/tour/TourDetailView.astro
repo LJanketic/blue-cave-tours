@@ -1,6 +1,6 @@
 ---
 /**
- * Tour detail (spec §6.3, board 03): gallery, the main column (intro,
+ * Tour detail (spec §6.3, board 03): photo hero, the main column (intro,
  * itinerary, inclusions, good to know, please note) and the sticky booking
  * aside, with a mobile action bar that leads to it.
  *
@@ -26,7 +26,6 @@ import { meetingPointLines, privateOnlyFromPrice, showsBestseller, tourBreadcrum
 import { WHY_GO_PRIVATE, WHY_GO_PRIVATE_TOURS } from '../../data/private-tours';
 import { GALLERY_PHOTO_SIZE, toGalleryView } from '../../data/tour-photos';
 import { getDestinationsForTour } from '../../lib/destinations';
-import ImageGallery, { type GalleryTag } from '../vue/ImageGallery.vue';
 import Breadcrumb from '../ui/Breadcrumb.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import Timeline from '../ui/Timeline.astro';
@@ -53,19 +52,19 @@ const { primary, secondary } = tourCtas(tour, {
 });
 
 // Order as on board 03: private first, then group.
-const heroTags: GalleryTag[] = [];
-if (tour.types.includes('private')) heroTags.push({ icon: 'crown', label: isGroup ? 'Private available' : 'Private experience', tone: 'private' });
-if (isGroup) heroTags.push({ icon: 'users', label: 'Group tour', tone: 'brand' });
-if (showsBestseller(tour)) heroTags.push({ icon: 'star', label: 'Best seller', tone: 'tip' });
+// The hero's small line over the name.
+const heroTags: string[] = [];
+if (tour.types.includes('private')) heroTags.push(isGroup ? 'Private available' : 'Private experience');
+if (isGroup) heroTags.push('Group tour');
+if (showsBestseller(tour)) heroTags.push('Best seller');
 
-// The gallery opens on its first real photo: tour.image is only a placeholder (§3.4).
-const galleryPhotos = await Promise.all(
+// The hero opens on the first real photo: tour.image is only a placeholder (§3.4).
+const heroPhotos = await Promise.all(
 	[tour.image, ...tour.gallery].map((photo) => toGalleryView(photo, 'sailboat', GALLERY_PHOTO_SIZE)),
 );
 
 const crumbs = tourBreadcrumbs(tour);
-// The phone hero's small line over the name: the same labels as the gallery tags.
-const heroEyebrow = heroTags.map((tag) => tag.label).join(' · ');
+const heroEyebrow = heroTags.join(' · ');
 
 // "From" prices are the low-season prices, whatever today's season. A private-only tour paid
 // online shows its boat price instead ("From €1,200 / boat", board "Tours — before vs after").
@@ -96,9 +95,8 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 ---
 
 <article class="tour">
-	<TourHeroCompact photos={galleryPhotos} eyebrow={heroEyebrow} title={tour.title} />
+	<TourHeroCompact photos={heroPhotos} eyebrow={heroEyebrow} title={tour.title} />
 	<Breadcrumb items={crumbs} />
-	<ImageGallery client:visible photos={galleryPhotos} tags={heroTags} />
 
 	<div class="tour__layout" data-arrive="body" data-reveal>
 		<div class="tour__main" data-reveal-into>
@@ -771,8 +769,7 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				padding-top: 0;
 			}
 
-			.tour :global(.breadcrumb-nav),
-			.tour :global(.gallery-ui) {
+			.tour :global(.breadcrumb-nav) {
 				display: none;
 			}
 

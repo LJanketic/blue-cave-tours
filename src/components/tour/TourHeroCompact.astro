@@ -6,6 +6,13 @@
  * Desktop: 600 px under the bar, the name at 76 px in the 1080 column, and
  * previous / next buttons by the count (no swipe with a mouse).
  *
+ * Loading: on phones the browser's own lazy loading fetches the photos. Above
+ * 768 px it would fetch every full-width photo with the page (they sit within
+ * its preload distance), so the script takes the photos after the first off
+ * until the visitor turns to the hero: pointer over it, focus in it, a touch
+ * or a scroll. Without JavaScript nothing is taken off: every photo loads
+ * lazily in the scrolling strip.
+ *
  * The name here is visual only (aria-hidden); the page's real h1 stays in the
  * main column for screen readers and search.
  */
@@ -36,6 +43,21 @@ const real = photos.filter((photo) => photo.src);
 			)
 		}
 	</div>
+	{
+		real.length > 1 && (
+			// Inline and right after the strip: it has to run before the first layout starts the lazy loads.
+			<script is:inline>
+				if (matchMedia('(min-width: 769px)').matches) {
+					document.currentScript.parentElement.querySelectorAll('[data-hero-track] img[loading="lazy"]').forEach(function (img) {
+						img.dataset.src = img.getAttribute('src');
+						img.dataset.srcset = img.getAttribute('srcset') || '';
+						img.removeAttribute('srcset');
+						img.removeAttribute('src');
+					});
+				}
+			</script>
+		)
+	}
 	{
 		real.length > 1 && (
 			<span class="tour-hero-c__count" aria-hidden="true">
@@ -327,36 +349,88 @@ const real = photos.filter((photo) => photo.src);
 </style>
 
 <script>
-	// Previous / next (desktop): one photo along, wrapping round.
-	for (const button of document.querySelectorAll<HTMLButtonElement>('[data-hero-step]')) {
-		const track = button.closest('.tour-hero-c')?.querySelector<HTMLElement>('[data-hero-track]');
-		if (!track) continue;
-		button.addEventListener('click', () => {
-			const width = Math.max(1, track.clientWidth);
-			const count = Math.round(track.scrollWidth / width);
-			const at = Math.round(track.scrollLeft / width);
-			const next = (at + Number(button.dataset.heroStep) + count) % count;
-			const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			track.scrollTo({ left: next * width, behavior: reduce ? 'auto' : 'smooth' });
-		});
-	}
+	/** How long a button waits for a photo that isn't there yet before it scrolls anyway. */
+	const MAX_WAIT_MS = 800;
 
-	// The "1 / N" count follows the swipe.
 	for (const track of document.querySelectorAll<HTMLElement>('[data-hero-track]')) {
-		const pos = track.parentElement?.querySelector<HTMLElement>('[data-hero-pos]');
-		if (!pos) continue;
+		const hero = track.closest<HTMLElement>('.tour-hero-c');
+		const pos = hero?.querySelector<HTMLElement>('[data-hero-pos]');
+		if (!hero || !pos) continue;
+		const slides = [...track.querySelectorAll<HTMLImageElement>('img')];
+		const at = (): number => Math.min(slides.length - 1, Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+
+		/** Put back a photo the inline script took off, and fetch it now (it is about to be seen). */
+		const load = (index: number) => {
+			const img = slides[index];
+			if (!img?.dataset.src) return;
+			img.loading = 'eager';
+			if (img.dataset.srcset) img.srcset = img.dataset.srcset;
+			img.src = img.dataset.src;
+			delete img.dataset.src;
+			delete img.dataset.srcset;
+		};
+		const loadAround = () => {
+			for (const index of [at(), at() + 1, at() - 1]) load(index);
+		};
+
+		// The visitor turns to the hero: the next photo is fetched before they ask for it.
+		for (const type of ['pointerover', 'touchstart', 'focusin'] as const) {
+			hero.addEventListener(type, loadAround, { passive: true });
+		}
+
+		// Previous / next (desktop): one photo along, wrapping round.
+		let latest = 0;
+		let target: number | null = null;
+		for (const button of hero.querySelectorAll<HTMLButtonElement>('[data-hero-step]')) {
+			const destination = (): number => ((target ?? at()) + Number(button.dataset.heroStep) + slides.length) % slides.length;
+			/** The photo the button goes to, and those the strip passes on the way (wrapping round crosses them all). */
+			const loadWay = () => {
+				const [from, to] = [at(), destination()].sort((a, b) => a - b);
+				for (let index = from; index <= to; index += 1) load(index);
+			};
+			button.addEventListener('pointerenter', loadWay);
+			button.addEventListener('focus', loadWay);
+			button.addEventListener('click', async () => {
+				loadWay();
+				const next = destination();
+				const call = ++latest;
+				target = next;
+				const img = slides[next];
+				if (!img.complete) {
+					await Promise.race([img.decode().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS))]);
+				}
+				// A later press has moved the target on.
+				if (call !== latest) return;
+				const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+				track.scrollTo({ left: next * track.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+			});
+		}
+
+		// The "1 / N" count follows the swipe, and the photos either side of it are fetched.
 		let ticking = false;
+		let settle = 0;
 		track.addEventListener(
 			'scroll',
 			() => {
+				window.clearTimeout(settle);
+				// Once at rest the buttons count from where the strip is, not from the last press.
+				settle = window.setTimeout(() => (target = null), 150);
 				if (ticking) return;
 				ticking = true;
 				requestAnimationFrame(() => {
-					pos.textContent = String(Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + 1);
+					pos.textContent = String(at() + 1);
+					loadAround();
 					ticking = false;
 				});
 			},
 			{ passive: true },
 		);
+
+		// A window made narrower: phones swipe without a pointer passing over first, so every photo goes back.
+		window.matchMedia('(max-width: 768px)').addEventListener('change', (event) => {
+			if (event.matches) slides.forEach((_, index) => load(index));
+		});
+		// A reload can restore the strip part-way along.
+		if (at() > 0) loadAround();
 	}
 </script>

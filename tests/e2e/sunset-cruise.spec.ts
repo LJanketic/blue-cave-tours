@@ -48,7 +48,7 @@ test('the tour page shows the date-dependent departure and its own season', asyn
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Split Sunset Cruise');
 	await expect(page.locator('main')).toContainText('Between 18:00 and 19:00, depending on the date');
 	await expect(page.locator('main')).toContainText('1 May to 15 September');
-	await expect(page.locator('.gallery-ui__hero img')).toHaveAttribute('src', /.+/);
+	await expect(page.locator('.tour-hero-c__slide').first()).toHaveAttribute('src', /.+/);
 });
 
 test('today closes with today’s own departure, not a later day’s (W2-E review)', async ({ page }) => {
