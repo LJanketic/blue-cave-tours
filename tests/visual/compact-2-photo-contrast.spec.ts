@@ -22,7 +22,7 @@ const TEXT = [
 	'.tour-hero-c__name',
 ].join(', ');
 /** Labels on dark glass pills: keep the pill, hide only the text. */
-const PILLS = '.dt-compact__count, .tour-hero-c__count';
+const PILLS = '.dt-compact__count, .tour-hero-c__count, .tour-hero-c__open';
 
 async function routes(page: Page): Promise<string[]> {
 	const slugs = async (list: string, prefix: string) => {

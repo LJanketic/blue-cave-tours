@@ -14,6 +14,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { GalleryViewPhoto } from '../../data/tour-photos';
 import type { BadgeTone } from '../ui/Badge.vue';
 import Badge from '../ui/Badge.vue';
+import { onOpenGallery } from '../../lib/open-gallery';
 
 export type GalleryTag = { icon: string; label: string; tone: BadgeTone };
 
@@ -23,8 +24,10 @@ const props = withDefaults(
 		tags?: GalleryTag[];
 		/** Compact 2.0 on phones (≤ 768 px): one rounded photo, three thumbnails, the last with "+N"; dots in the viewer. Desktop is unchanged. */
 		compact?: boolean;
+		/** Only the full-screen viewer; the page opens it (src/lib/open-gallery.ts). The tour hero shows the photos itself. */
+		dialogOnly?: boolean;
 	}>(),
-	{ tags: () => [], compact: false },
+	{ tags: () => [], compact: false, dialogOnly: false },
 );
 
 const THUMB_COUNT = 4;
@@ -64,11 +67,11 @@ function thumbLabel(position: number): string {
 function activate(at: number, event: Event) {
 	if (!hydrated.value) return;
 	event.preventDefault();
-	void open(at, event);
+	void open(at, event.currentTarget as HTMLElement);
 }
 
-async function open(at: number, event: Event) {
-	opener = event.currentTarget as HTMLElement;
+async function open(at: number, from: HTMLElement) {
+	opener = from;
 	index.value = at;
 	opened.value = true;
 	dialog.value?.showModal();
@@ -131,18 +134,21 @@ function onPointerUp(event: PointerEvent) {
 	if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
 }
 
+let stopListening: (() => void) | undefined;
 onMounted(() => {
 	hydrated.value = true;
+	if (props.dialogOnly) stopListening = onOpenGallery((request) => void open(request.index, request.opener));
 });
 
 onBeforeUnmount(() => {
+	stopListening?.();
 	document.documentElement.style.overflow = '';
 });
 </script>
 
 <template>
 	<div :class="['gallery-ui', compact && 'gallery-ui--compact']">
-		<div class="gallery-ui__hero-wrap">
+		<div v-if="!dialogOnly" class="gallery-ui__hero-wrap">
 			<a
 				v-if="count > 0"
 				class="gallery-ui__hero"
@@ -176,7 +182,7 @@ onBeforeUnmount(() => {
 			</ul>
 		</div>
 
-		<ul v-if="thumbs.length" class="gallery-ui__thumbs" role="list">
+		<ul v-if="!dialogOnly && thumbs.length" class="gallery-ui__thumbs" role="list">
 			<li v-for="(photo, position) in thumbs" :key="photo.src">
 				<a
 					class="gallery-ui__thumb"

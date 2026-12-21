@@ -26,6 +26,7 @@ import { meetingPointLines, privateOnlyFromPrice, showsBestseller, tourBreadcrum
 import { WHY_GO_PRIVATE, WHY_GO_PRIVATE_TOURS } from '../../data/private-tours';
 import { GALLERY_PHOTO_SIZE, toGalleryView } from '../../data/tour-photos';
 import { getDestinationsForTour } from '../../lib/destinations';
+import ImageGallery from '../vue/ImageGallery.vue';
 import Breadcrumb from '../ui/Breadcrumb.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import Timeline from '../ui/Timeline.astro';
@@ -96,6 +97,8 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 
 <article class="tour">
 	<TourHeroCompact photos={heroPhotos} eyebrow={heroEyebrow} title={tour.title} />
+	{/* The full-screen viewer behind the hero's count: desktop only, and no photo loads until it opens. */}
+	{heroPhotos.some((photo) => photo.src) && <ImageGallery client:media="(min-width: 769px)" photos={heroPhotos} dialogOnly />}
 	<Breadcrumb items={crumbs} />
 
 	<div class="tour__layout" data-arrive="body" data-reveal>
