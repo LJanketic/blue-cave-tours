@@ -1,6 +1,7 @@
 ---
 /**
- * Compact 2.0 home opening, phones only (board MainCompactD, cx-st0 → cx-st2).
+ * Compact 2.0 home opening at every width (board MainCompactD, cx-st0 → cx-st2;
+ * DK_Home on desktop: a 96 px title on the logo's line, the photo kept full width).
  *
  * The first home visit of a browser session (sessionStorage hbcIntroSeen)
  * opens on the boat photo full screen with "Welcome to / Hello / Blue Cave /
@@ -12,7 +13,7 @@
  * out the same way (html.hm-leave-*, src/pages/index.astro).
  *
  * The page's own <head> script sets html.hm-intro-on before the first paint
- * (phones, no reduced motion, not automated browsers). Everything here moves
+ * (no reduced motion, not automated browsers). Everything here moves
  * with transform, translate and clip-path only, so nothing shifts the layout.
  * The layer is fixed over the page: the page itself is always laid out as it
  * settles, and keeps its h1 and content for search and assistive tech.
@@ -68,6 +69,8 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 		function finish() {
 			if (done) return;
 			done = true;
+			// Pending steps (hm-intro-out) must not land after the layer is gone (QA 16 Dec).
+			timers.forEach(function (t) { clearTimeout(t); });
 			off();
 			// Focus on the hint (it goes away): move it to the page, so the next Tab starts there.
 			var focusInside = root && root.contains(document.activeElement);
@@ -82,9 +85,11 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 		}
 		try {
 			if (!root) return finish();
+			// Desktop 2.0: the photo is already full width, so it isn't scaled into the strip; the sea rises over it.
+			var wide = window.matchMedia('(min-width: 769px)').matches;
 			var img = root.querySelector('.hm-intro__img');
 			if (img) {
-				img.sizes = '180vh';
+				img.sizes = wide ? '100vw' : '180vh';
 				img.srcset = img.getAttribute('data-srcset') || '';
 				img.src = img.getAttribute('data-src') || '';
 			}
@@ -101,7 +106,7 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 					root.style.setProperty('--hm-tx', (tr.left - lr.left).toFixed(2) + 'px');
 					root.style.setProperty('--hm-ty', (tr.top - lr.top).toFixed(2) + 'px');
 				}
-				if (img && stripImg && img.getBoundingClientRect().height) {
+				if (!wide && img && stripImg && img.getBoundingClientRect().height) {
 					var a = img.getBoundingClientRect();
 					var b = stripImg.getBoundingClientRect();
 					var s = b.height / a.height;
@@ -156,9 +161,9 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 			window.addEventListener('scroll', onScroll, { passive: true, capture: true });
 			document.addEventListener('focusin', onFocus, true);
 			document.addEventListener('click', onClick, true);
-			// Rotating to landscape or widening past phones: the page underneath is the desktop one.
+			// Rotating or resizing across the phone breakpoint: the framing no longer fits, so just show the page.
 			var mq = window.matchMedia('(max-width: 768px)');
-			var onMq = function (e) { if (!e.matches) finish(); };
+			var onMq = function () { finish(); };
 			if (mq.addEventListener) mq.addEventListener('change', onMq);
 		} catch (e) {
 			finish();
@@ -182,7 +187,7 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 			display: none;
 		}
 
-		@media (max-width: 768px) {
+		@media all {
 			:global(html.hm-intro-on),
 			:global(html.hm-intro-on body) {
 				overflow: hidden;
@@ -506,6 +511,30 @@ const LEAVE_WAVE = 'M0,26 C240,8 480,8 720,26 C960,44 1200,44 1440,26 C1680,8 19
 			:global(html.hm-leave-down.hm-leaving) .hm-leave-wave {
 				transform: translateY(0);
 				transition: transform 0.46s cubic-bezier(0.55, 0, 0.25, 1);
+			}
+		}
+
+		/* Desktop 2.0 (board DK_Home): the photo covers the window at the strip's framing, the title is 96 px on
+		   the logo's line at 150 px from the top. */
+		@media (min-width: 769px) {
+			.hm-intro__img {
+				left: 0;
+				width: 100%;
+				object-fit: cover;
+				object-position: 57% 50%;
+				transform: none;
+			}
+
+			.hm-intro__title {
+				top: 150px;
+				left: var(--page-gutter-wide);
+				font-size: 96px;
+			}
+
+			.hm-intro__over {
+				max-height: 30px;
+				margin-bottom: 10px;
+				font-size: 15px;
 			}
 		}
 

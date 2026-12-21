@@ -1,0 +1,128 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/*
+ * Desktop 2.0 (boards DK_Home, DK_Destinations, DK_Tour, DK_DestDetail at
+ * 1280): the 76 px bar, the Compact layouts on the 1080 column, and what the
+ * desktop adds (sticky booking card, tours card, gallery grid, hero buttons).
+ * Phones are covered by home-compact and compact-2; checkout is unchanged.
+ */
+test.use({ viewport: { width: 1280, height: 900 } });
+
+const box = async (page: Page, selector: string) => {
+	const b = await page.locator(selector).first().boundingBox();
+	if (!b) throw new Error(`no box for ${selector}`);
+	return b;
+};
+
+test('the bar: 76 px, the wordmark, five links and the Book now pill', async ({ page }) => {
+	await page.goto('/destinations/');
+	const bar = page.locator('#site-header');
+	expect(Math.round((await box(page, '#site-header .site-header__bar')).height)).toBe(76);
+	await expect(bar.locator('.site-header__link')).toHaveText(['Tours', 'Destinations', 'About', 'FAQ', 'Contact']);
+	for (const link of await bar.locator('.site-header__link').all()) await expect(link).toBeVisible();
+	const pill = bar.locator('.site-header__action');
+	await expect(pill).toHaveText('Book now');
+	await expect(pill).toHaveAttribute('href', '/tours/');
+	expect(Math.round((await pill.boundingBox())!.height)).toBe(42);
+	// The column: the wordmark starts at the 1080 column's left edge.
+	expect(Math.round((await box(page, '.site-header__logo')).x)).toBe(100);
+	await expect(page.locator('.site-header__toggle')).toBeHidden();
+});
+
+test('home: one h1, the Compact sections, no old desktop blocks', async ({ page }) => {
+	await page.goto('/');
+	expect(await page.evaluate(() => document.querySelectorAll('h1').length)).toBe(1);
+	await expect(page.locator('.home-m__strip')).toBeVisible();
+	await expect(page.locator('.home-m__h')).toBeVisible();
+	await expect(page.locator('.home-hero, .home__bento, .trust-band')).toHaveCount(0);
+	// Destinations in one row; tours three across at 420 px.
+	const places = page.locator('.home-m__sec--dest .home-m__row > li');
+	const tops = new Set(await places.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top))));
+	expect(tops.size).toBe(1);
+	const tiles = page.locator('.home-m__sec--tours .home-tile');
+	const first = (await tiles.nth(0).boundingBox())!;
+	const third = (await tiles.nth(2).boundingBox())!;
+	expect(Math.round(first.height)).toBe(420);
+	expect(Math.abs(third.y - first.y)).toBeLessThan(2);
+	expect(Math.round((await tiles.nth(3).boundingBox())!.y)).toBeGreaterThan(first.y + 400);
+	// The CTA band: the button on the right of the text.
+	const cta = await box(page, '.home-m__cta-btn');
+	const heading = await box(page, '.home-m__cta-h');
+	expect(cta.x).toBeGreaterThan(heading.x + heading.width);
+});
+
+test('home: the chips filter the rows and stick under the bar', async ({ page }) => {
+	await page.goto('/');
+	await page.locator('.home-m__chip[data-filter="private"]').click();
+	await expect(page.locator('.home-m')).toHaveAttribute('data-home-filter', 'private');
+	await expect(page.locator('.home-m__sec--tours [data-group]:not([data-private])').first()).toBeHidden();
+	await page.mouse.wheel(0, 900);
+	await expect(page.locator('.home-m__chips')).toHaveClass(/is-stuck/);
+	const chips = await box(page, '.home-m__chips');
+	expect(chips.y).toBeLessThanOrEqual(76);
+});
+
+test('destinations: the head on the sea band, sticky region labels, three across', async ({ page }) => {
+	await page.goto('/destinations/');
+	await expect(page.locator('h1')).toHaveText('Destinations');
+	await expect(page.locator('.photo-hero img')).toHaveCount(0);
+	expect(Math.round(parseFloat(await page.locator('h1').evaluate((el) => getComputedStyle(el).fontSize)))).toBe(64);
+	await expect(page.locator('#site-header')).not.toHaveClass(/on-photo/);
+	const region = page.locator('.destinations-m__reg').nth(3); // Vis & Biševo: two cards side by side
+	const cards = region.locator('.destinations-m__grid > li');
+	const a = (await cards.nth(0).boundingBox())!;
+	const b = (await cards.nth(1).boundingBox())!;
+	expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+	expect(Math.round((await region.locator('.dq__img').first().boundingBox())!.height)).toBe(220);
+	await expect(region.locator('.destinations-m__label')).toHaveCSS('position', 'sticky');
+	// A region chip shows that region only.
+	await page.locator('[data-dest-region="hvar"]').click();
+	await expect(page.locator('[data-dest-section]:visible')).toHaveCount(1);
+});
+
+test('tour: the hero under the bar, the photo buttons, a sticky booking card', async ({ page }) => {
+	await page.goto('/tours/blue-cave-hvar-5-islands/');
+	const hero = await box(page, '.tour-hero-c');
+	expect(Math.abs(hero.y)).toBeLessThanOrEqual(1); // under the bar (its sub-pixel hairline aside)
+	expect(Math.round(hero.height)).toBe(600);
+	await expect(page.locator('#site-header')).toHaveClass(/on-photo/);
+	expect(await page.evaluate(() => document.querySelectorAll('h1').length)).toBe(1);
+	// Next photo moves the strip and the count.
+	await page.getByRole('button', { name: 'Next photo' }).click();
+	await expect(page.locator('[data-hero-pos]')).toHaveText('2');
+	await page.getByRole('button', { name: 'Previous photo' }).click();
+	await expect(page.locator('[data-hero-pos]')).toHaveText('1');
+	// Body: the main column and the 400 px card side by side; the card stays in view on scroll.
+	const card = await box(page, '#book');
+	expect(Math.round(card.width)).toBe(400);
+	expect(card.x).toBeGreaterThan(640);
+	await page.locator('#tour-faq-heading').scrollIntoViewIfNeeded();
+	const after = await box(page, '#book');
+	expect(Math.round(after.y)).toBe(100);
+	await expect(page.locator('#book .tour__cta').first()).toBeVisible();
+	await expect(page.locator('.mobile-action-bar__link').first()).toBeHidden();
+});
+
+test('destination: gallery grid, tours card at the right, the lightbox opens', async ({ page }) => {
+	await page.goto('/destinations/blue-cave/');
+	expect(await page.evaluate(() => document.querySelectorAll('h1').length)).toBe(1);
+	const hero = await box(page, '.gallery-ui__hero');
+	expect(Math.round(hero.height)).toBe(460);
+	const thumb = await box(page, '.gallery-ui__thumb');
+	expect(thumb.x).toBeGreaterThan(hero.x + hero.width);
+	const tours = await box(page, '#tours');
+	expect(Math.round(tours.width)).toBe(360);
+	expect(tours.x).toBeGreaterThan(hero.x + 600);
+	const row = await box(page, '#tours .tc-compact__img');
+	expect([Math.round(row.width), Math.round(row.height)]).toEqual([120, 120]);
+	await page.locator('.gallery-ui__hero').click();
+	await expect(page.locator('.gallery-ui__dialog')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.gallery-ui__dialog')).toBeHidden();
+});
+
+test('checkout keeps its own bar height', async ({ page }) => {
+	await page.goto('/book/blue-cave-hvar-5-islands/group/');
+	await expect(page.locator('#site-header')).toHaveCount(0);
+	expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--site-header-height').trim())).toBe('62px');
+});

@@ -151,9 +151,9 @@ for (const [slug, aside] of Object.entries(ASIDES)) {
 
 		// The whole card, as the guest sees it, top to bottom, with nothing else in it
 		// (innerText splits flex items onto lines, so compare the text as one run).
-		// "Book now" is the visually hidden heading.
+		// "Book now" is the card's heading: shown in display caps since Desktop 2.0 (board DK_Tour), as on phones.
 		await expect(book.locator('#book-heading')).toHaveText('Book now');
-		const text = squash((await book.innerText()).replace(/^\s*Book now\s*/, ''));
+		const text = squash((await book.innerText()).replace(/^\s*Book now\s*/i, ''));
 		const next = await book.locator('.tour__rows dd').innerText();
 		expect(text).toBe(expectedLines(aside, next).join(' '));
 	});

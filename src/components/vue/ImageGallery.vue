@@ -187,7 +187,7 @@ onBeforeUnmount(() => {
 					@keydown.space="activate(position + 1, $event)"
 				>
 					<!-- The link's label names it; the alt is there for image search. -->
-					<img :src="photo.src" :srcset="photo.srcset" sizes="(max-width: 768px) 25vw, 222px" :alt="photo.alt" loading="lazy" decoding="async" />
+					<img :src="photo.src" :srcset="photo.srcset" sizes="(max-width: 768px) 25vw, 360px" :alt="photo.alt" loading="lazy" decoding="async" />
 					<span v-if="position === thumbs.length - 1 && moreCount > 0" class="gallery-ui__more" aria-hidden="true">
 						+{{ moreCount }}
 					</span>
@@ -537,6 +537,87 @@ onBeforeUnmount(() => {
 			justify-content: flex-start;
 		}
 	}
+	/* Desktop 2.0 (board DK_DestDetail .dd8-gal at 1280): the big photo and three stacked thumbnails, 460 px tall. */
+	@media (min-width: 769px) {
+		.gallery-ui--compact {
+			display: grid;
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+			grid-template-rows: 460px;
+			gap: 10px;
+		}
+
+		/* One photo (or none yet): it takes the whole width. */
+		.gallery-ui--compact:not(:has(.gallery-ui__thumbs)) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.gallery-ui--compact .gallery-ui__hero-wrap {
+			min-height: 0;
+			height: 100%;
+			margin: 0;
+		}
+
+		.gallery-ui--compact .gallery-ui__hero {
+			aspect-ratio: auto;
+			height: 100%;
+			max-height: none;
+			border-radius: 20px;
+			background: var(--color-background-photo-placeholder);
+		}
+
+		.gallery-ui--compact .gallery-ui__tags,
+		.gallery-ui--compact .gallery-ui__count-full,
+		.gallery-ui--compact .gallery-ui__more:not(.gallery-ui__more--compact),
+		.gallery-ui--compact .gallery-ui__thumbs li:nth-child(n + 4) {
+			display: none;
+		}
+
+		.gallery-ui--compact .gallery-ui__count {
+			right: 14px;
+			bottom: 14px;
+			height: 32px;
+			padding: 0 12px;
+			border-radius: var(--radius-pill);
+			background: var(--color-surface-glass-dark);
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
+			box-shadow: none;
+			color: var(--color-text-on-image);
+			font-size: 13px;
+			font-weight: var(--font-weight-semibold);
+		}
+
+		.gallery-ui--compact .gallery-ui__count-short,
+		.gallery-ui--compact .gallery-ui__more--compact {
+			display: flex;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumbs {
+			grid-template-columns: minmax(0, 1fr);
+			grid-auto-rows: minmax(0, 1fr); /* up to three, sharing the height */
+			gap: 10px;
+			min-height: 0;
+			height: 100%;
+			margin: 0;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumbs li {
+			min-height: 0;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumb {
+			aspect-ratio: auto;
+			height: 100%;
+			border-radius: 16px;
+			background: var(--color-background-photo-placeholder);
+		}
+
+		.gallery-ui--compact .gallery-ui__more--compact {
+			background: var(--color-overlay-thumb);
+			font-size: 20px;
+		}
+	}
+
 	/* Compact 2.0 on phones (board DestDetailCompactH .dd8-*). */
 	.gallery-ui__count-short,
 	.gallery-ui__more--compact,

@@ -1,10 +1,10 @@
 ---
 /**
- * Compact 2.0 tour hero, phones only (board TourCompactD .ct-hero): the
- * photos edge to edge in a swipe strip, the tour's name on the photo, a
- * "1 / N" count, and slow waves melting into the white page. CSS only,
- * apart from the count, which follows the swipe. Hidden above 768 px; the
- * first photo isn't downloaded there (a blank <source> for wide screens).
+ * Compact 2.0 tour hero at every width (board TourCompactD .ct-hero; DK_Tour
+ * on desktop): the photos edge to edge in a swipe strip, the tour's name on
+ * the photo, a "1 / N" count, and slow waves melting into the white page.
+ * Desktop: 600 px under the bar, the name at 76 px in the 1080 column, and
+ * previous / next buttons by the count (no swipe with a mouse).
  *
  * The name here is visual only (aria-hidden); the page's real h1 stays in the
  * main column for screen readers and search.
@@ -16,7 +16,6 @@ type Props = { photos: GalleryViewPhoto[]; eyebrow?: string; title: string };
 
 const { photos, eyebrow, title } = Astro.props;
 const real = photos.filter((photo) => photo.src);
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 ---
 
 <div class="tour-hero-c" data-phone-hero>
@@ -25,10 +24,7 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 			real.length > 0 ? (
 				real.map((photo, index) =>
 					index === 0 ? (
-						<picture class="tour-hero-c__slide">
-							<source media="(min-width: 769px)" srcset={BLANK} />
-							<img src={photo.src} srcset={photo.srcset} sizes="100vw" alt={photo.alt} fetchpriority="high" decoding="async" />
-						</picture>
+						<img class="tour-hero-c__slide" src={photo.src} srcset={photo.srcset} sizes="100vw" alt={photo.alt} fetchpriority="high" decoding="async" />
 					) : (
 						<img class="tour-hero-c__slide" src={photo.src} srcset={photo.srcset} sizes="100vw" alt={photo.alt} loading="lazy" decoding="async" />
 					),
@@ -48,6 +44,18 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 			</span>
 		)
 	}
+	{
+		real.length > 1 && (
+			<div class="tour-hero-c__nav">
+				<button type="button" class="tour-hero-c__step" data-hero-step="-1" aria-label="Previous photo">
+					<i class="ti ti-chevron-left" aria-hidden="true" />
+				</button>
+				<button type="button" class="tour-hero-c__step" data-hero-step="1" aria-label="Next photo">
+					<i class="ti ti-chevron-right" aria-hidden="true" />
+				</button>
+			</div>
+		)
+	}
 	<div class="tour-hero-c__title" aria-hidden="true">
 		{eyebrow && <p class="tour-hero-c__eyebrow">{eyebrow}</p>}
 		<p class="tour-hero-c__name display">{title}</p>
@@ -57,11 +65,11 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 
 <style>
 	@layer components {
-		.tour-hero-c {
+		.tour-hero-c__nav {
 			display: none;
 		}
 
-		@media (max-width: 768px) {
+		@media all {
 			.tour-hero-c {
 				position: relative;
 				display: block;
@@ -182,9 +190,95 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 			}
 		}
 
+	/* Desktop 2.0 (board DK_Tour .ct-hero at 1280). */
+	@media (min-width: 769px) {
+		.tour-hero-c {
+			height: 600px;
+			/* The bar is 76 px plus its hairline. */
+			margin: calc(-1 * var(--site-header-height) - 1px) 0 0;
+		}
+
+		.tour-hero-c::before {
+			height: 200px;
+		}
+
+		/* Short windows: the title and the photo controls stay above the fold. */
+		@media (max-height: 700px) {
+			.tour-hero-c {
+				height: max(380px, calc(100vh - 60px));
+			}
+		}
+
+		.tour-hero-c__slide,
+		.tour-hero-c__slide img {
+			object-position: 50% 70%;
+		}
+
+		.tour-hero-c__title {
+			left: var(--page-gutter-wide);
+			right: auto;
+			bottom: 120px;
+			max-width: 720px;
+		}
+
+		.tour-hero-c__eyebrow {
+			margin-bottom: 12px;
+			font-size: 13px;
+		}
+
+		.tour-hero-c__name {
+			font-size: 76px;
+			line-height: 0.9;
+		}
+
+		.tour-hero-c__count {
+			right: var(--page-gutter-wide);
+			bottom: 110px;
+			height: 32px;
+			padding: 0 12px;
+			font-size: 13px;
+		}
+
+		/* Previous / next, just left of the count. */
+		.tour-hero-c__nav {
+			position: absolute;
+			right: calc(var(--page-gutter-wide) + 96px);
+			bottom: 108px;
+			z-index: 4;
+			display: flex;
+			gap: 8px;
+		}
+
+		.tour-hero-c__step {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 36px;
+			height: 36px;
+			padding: 0;
+			border: 0;
+			border-radius: 50%;
+			background: var(--color-surface-glass-dark);
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
+			color: var(--color-text-on-image);
+			font-size: 18px;
+			cursor: pointer;
+		}
+
+		.tour-hero-c__step:hover {
+			background: var(--color-icon-button-on-photo);
+		}
+
+		.tour-hero-c__step:focus-visible {
+			outline: 2px solid var(--color-text-on-image);
+			outline-offset: 2px;
+		}
+	}
+
 	/* Arrival (board .ct-hero ctDrop): the photo pours down from under the bar, the name rises in.
 	   A clip, not a height change, so nothing below moves. */
-	@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+	@media (prefers-reduced-motion: no-preference) {
 		.tour-hero-c {
 			animation: tour-hero-pour 1s cubic-bezier(0.25, 0.7, 0.2, 1) backwards;
 		}
@@ -233,6 +327,20 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 </style>
 
 <script>
+	// Previous / next (desktop): one photo along, wrapping round.
+	for (const button of document.querySelectorAll<HTMLButtonElement>('[data-hero-step]')) {
+		const track = button.closest('.tour-hero-c')?.querySelector<HTMLElement>('[data-hero-track]');
+		if (!track) continue;
+		button.addEventListener('click', () => {
+			const width = Math.max(1, track.clientWidth);
+			const count = Math.round(track.scrollWidth / width);
+			const at = Math.round(track.scrollLeft / width);
+			const next = (at + Number(button.dataset.heroStep) + count) % count;
+			const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			track.scrollTo({ left: next * width, behavior: reduce ? 'auto' : 'smooth' });
+		});
+	}
+
 	// The "1 / N" count follows the swipe.
 	for (const track of document.querySelectorAll<HTMLElement>('[data-hero-track]')) {
 		const pos = track.parentElement?.querySelector<HTMLElement>('[data-hero-pos]');

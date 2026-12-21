@@ -23,7 +23,7 @@ const Heading = `h${headingLevel}` as 'h2' | 'h3';
 ---
 
 <a class="dt-compact" href={href}>
-	{photo && <img class="dt-compact__bg" src={cardPhotoSrc(photo)} srcset={photo.srcset} sizes="(max-width: 768px) 50vw, 240px" alt="" loading="lazy" decoding="async" />}
+	{photo && <img class="dt-compact__bg" src={cardPhotoSrc(photo)} srcset={photo.srcset} sizes="(max-width: 768px) 50vw, 340px" alt="" loading="lazy" decoding="async" />}
 	<span class="dt-compact__count">{tourCount} {tourCount === 1 ? 'tour' : 'tours'}</span>
 	<span class="dt-compact__txt">
 		{sub && <span class="dt-compact__sub">{sub}</span>}

@@ -7,8 +7,8 @@ const { items } = Astro.props;
 ---
 
 <!--
-	Spec §6.5: a 2-column grid of grey tiles. On phones, Compact 2.0 (Dec 2026):
-	the same list as sea-tint chips that wrap. The marquee stays in the markup
+	Spec §6.5 had a 2-column grid of grey tiles. Compact 2.0 (Dec 2026, every
+	width since Desktop 2.0): the same list as sea-tint chips that wrap. The marquee stays in the markup
 	but is hidden everywhere until another page needs it.
 -->
 <ul class="highlights__grid" role="list">
@@ -70,8 +70,8 @@ const { items } = Astro.props;
 			display: none;
 		}
 
-		/* Phones, Compact 2.0 (board .dd2-chips): sea-tint chips that wrap; no moving strip. */
-		@media (max-width: 768px) {
+		/* Compact 2.0 (board .dd2-chips; DK_DestDetail on desktop): sea-tint chips that wrap; no moving strip. */
+		@media all {
 			.highlights__grid {
 				display: flex;
 				flex-wrap: wrap;

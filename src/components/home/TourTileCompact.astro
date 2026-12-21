@@ -2,7 +2,8 @@
 /**
  * Compact 2.0 home tour tile (board MainCompactD .cx-tour): a 4:5 photo with
  * the name, "duration · group or private" and the from-price on it, and an
- * orange "Book" pill. The whole tile is one link. Phones only.
+ * orange "Book" pill. The whole tile is one link. Desktop 2.0 (DK_Home) sets the
+ * wide sizes: 420 px tall, 30 px name, a 42 px pill.
  *
  * The home chips filter by data-group / data-private. With "Private" chosen,
  * tours that also run as groups show their private boat price when it's in
@@ -29,7 +30,7 @@ const both = hasGroup && hasPrivate;
 	data-private={hasPrivate ? '' : undefined}
 >
 	<span class="home-tile__img">
-		{tour.photo && <img src={cardPhotoSrc(tour.photo)} srcset={tour.photo.srcset} sizes="236px" alt={tour.photo.alt} loading="lazy" decoding="async" />}
+		{tour.photo && <img src={cardPhotoSrc(tour.photo)} srcset={tour.photo.srcset} sizes="(min-width: 1025px) 360px, (min-width: 769px) 460px, 236px" alt={tour.photo.alt} loading="lazy" decoding="async" />}
 	</span>
 	{tour.badge && <span class:list={['home-tile__badge', tour.badge.label === 'Best seller' && 'is-best']}>{tour.badge.label}</span>}
 	<span class="home-tile__text">
@@ -187,6 +188,74 @@ const both = hasGroup && hasPrivate;
 			color: var(--color-text-on-image);
 			font-size: 13px;
 			font-weight: var(--font-weight-semibold);
+		}
+
+		/* Desktop 2.0 (board DK_Home .cx-tour at 1280). */
+		@media (min-width: 769px) {
+			.home-tile {
+				aspect-ratio: auto;
+				height: 420px;
+				border-radius: 20px;
+			}
+
+			.home-tile__badge {
+				top: 14px;
+				left: 14px;
+				padding: 4px 9px;
+				font-size: 12px;
+			}
+
+			.home-tile__text {
+				left: 22px;
+				right: 20px;
+				bottom: 20px;
+				gap: 6px;
+			}
+
+			.home-tile__name {
+				font-size: 30px;
+			}
+
+			/* The fee note goes above the name, so name, meta and price sit on the same lines in every card of a row
+			   (the board places them from the card's foot). */
+			.home-tile__fee {
+				order: -1;
+				margin-bottom: 4px;
+			}
+
+			.home-tile__meta,
+			.home-tile__fee,
+			.home-tile__price {
+				font-size: 14px;
+			}
+
+			.home-tile__price b {
+				font-size: 22px;
+			}
+
+			.home-tile__book {
+				height: 42px;
+				padding: 0 22px;
+				font-size: 15px;
+			}
+		}
+
+		/* Tablets: narrower cards, so the phone's price and pill sizes, on one line. */
+		@media (min-width: 769px) and (max-width: 1024px) {
+			.home-tile__price {
+				font-size: 12px;
+				white-space: nowrap;
+			}
+
+			.home-tile__price b {
+				font-size: 18px;
+			}
+
+			.home-tile__book {
+				height: 34px;
+				padding: 0 14px;
+				font-size: 13px;
+			}
 		}
 	}
 </style>

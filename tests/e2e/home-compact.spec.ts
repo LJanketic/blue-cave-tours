@@ -66,8 +66,12 @@ test('a key press or a tap on the hint also ends the opening; the hint is a real
 	await expect(page.locator('html')).not.toHaveClass(/hm-intro/, { timeout: 4000 });
 });
 
-test('no opening under reduced motion, nor on wide screens', async ({ browser }) => {
-	for (const options of [{ reducedMotion: 'reduce' as const, viewport: { width: 390, height: 844 } }, { viewport: { width: 1280, height: 800 } }]) {
+test('no opening under reduced motion, nor on short wide windows', async ({ browser }) => {
+	for (const options of [
+		{ reducedMotion: 'reduce' as const, viewport: { width: 390, height: 844 } },
+		{ reducedMotion: 'reduce' as const, viewport: { width: 1280, height: 800 } },
+		{ viewport: { width: 844, height: 390 } },
+	]) {
 		const context = await browser.newContext(options);
 		const page = await context.newPage();
 		await asFirstVisit(page);
@@ -78,17 +82,25 @@ test('no opening under reduced motion, nor on wide screens', async ({ browser })
 	}
 });
 
-test('phones never fetch the desktop carousel photos', async ({ page }) => {
-	const requested: string[] = [];
-	page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+// Desktop 2.0 (board DK_Home): the opening plays on wide screens too, with the 96 px title.
+test('the opening plays on desktop and leaves the page unlocked', async ({ browser }) => {
+	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	const page = await context.newPage();
+	await asFirstVisit(page);
+	await page.goto('/');
+	await expect(page.locator('[data-home-intro]')).toBeVisible();
+	expect(await page.locator('.hm-intro__title').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(96);
+	await page.mouse.wheel(0, 200);
+	await expect(page.locator('html')).not.toHaveClass(/hm-intro/, { timeout: 4000 });
+	expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
+	await context.close();
+});
+
+test('the home page loads the strip photo, and no carousel any more', async ({ page }) => {
 	await page.goto('/', { waitUntil: 'networkidle' });
-	const urls = (srcset: string | null) => (srcset ?? '').split(',').map((part) => part.trim().split(' ')[0]).filter(Boolean);
-	const strip = new Set(urls(await page.locator('.home-m__photo img').getAttribute('srcset')));
-	const slides = (await page.locator('.home-hero__photo').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('srcset')))).flatMap(urls).filter((u) => !strip.has(u));
-	expect(slides.length).toBeGreaterThan(0);
-	expect(requested.filter((path) => slides.includes(path))).toEqual([]);
-	// The strip's photo is the one that loads.
+	await expect(page.locator('.home-hero')).toHaveCount(0);
 	expect(await page.locator('.home-m__photo img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+	await expect(page.locator('link[rel="preload"][as="image"][fetchpriority="high"]')).toHaveCount(1);
 });
 
 test('rows by distance from Split: tours then places, the time from the catalog, empty rows hidden by the chips', async ({ page }) => {

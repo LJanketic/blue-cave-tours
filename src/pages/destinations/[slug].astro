@@ -10,12 +10,16 @@ export const prerender = true;
  * Phones (≤ 768 px) follow Compact 2.0 (board DestDetailCompactH, Dec 2026):
  * the name above the photos, one photo + three thumbnails, About, highlight
  * chips, Nearby tiles, numbered tips, a sideways row of tour cards and one
- * "View tours" button. Same DOM; the phone-only blocks are hidden above 768 px.
+ * "View tours" button. Same DOM.
+ *
+ * Desktop 2.0 (board DK_DestDetail): the same head and look on the 1080
+ * column, the big photo with three stacked thumbnails, and "Tours that go
+ * here" as a sticky card at the right. The old desktop grid of tour cards and
+ * the "at a glance" aside are gone from the page.
  */
 import { pageTitle } from '../../config/site';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import ImageGallery, { type GalleryTag } from '../../components/vue/ImageGallery.vue';
-import TourCard from '../../components/vue/TourCard.vue';
 import Breadcrumb from '../../components/ui/Breadcrumb.astro';
 import SectionHeader from '../../components/ui/SectionHeader.astro';
 import InfoTile from '../../components/ui/InfoTile.astro';
@@ -25,9 +29,7 @@ import MobileActionBar from '../../components/ui/MobileActionBar.astro';
 import TourCardCompact from '../../components/ui/TourCardCompact.astro';
 import DestinationTileCompact from '../../components/ui/DestinationTileCompact.astro';
 import DestinationHighlights from '../../components/destination/DestinationHighlights.astro';
-import DestinationGlance from '../../components/destination/DestinationGlance.astro';
 import {
-	bestSeasonLabel,
 	getAllDestinations,
 	getDestinationGallery,
 	getDestinationPhoto,
@@ -100,7 +102,6 @@ const galleryTags: GalleryTag[] = [
 ];
 
 const distance = destination.geo.find((g) => /^distance/i.test(g.label));
-const travel = destination.geo.find((g) => /travel time/i.test(g.label));
 const mapLabel = distance ? `View on map: ${distance.value.replace(/^~/, 'about ')} from Split` : `View ${shortName} on the map`;
 const toursHeading = `Tours that visit ${shortName} (${tours.length})`;
 
@@ -117,9 +118,8 @@ const jsonLd = siteUrl
 		]
 	: undefined;
 const titleSegment = `${destination.name} boat trips from Split`;
-// Hidden: the best-season months are placeholders, not the operator's (review 9 Nov 2026).
-// Turn on once Mare gives the months for each place.
-const SHOW_BEST_SEASON = false;
+// The best-season row lived in the "at a glance" aside (hidden: placeholder months, review 9 Nov 2026).
+// Desktop 2.0 drops that aside; DestinationGlance.astro stays for when the operator gives the months.
 ---
 
 <SiteLayout
@@ -205,25 +205,8 @@ const SHOW_BEST_SEASON = false;
 							))
 						}
 					</ul>
-					<ul class="dest__tours" role="list">
-						{
-							tourCards.map((tour) => (
-								<li>
-									<TourCard tour={tour} />
-								</li>
-							))
-						}
-					</ul>
 				</section>
 			</div>
-
-			<DestinationGlance
-				name={destination.name}
-				slug={destination.slug}
-				tourCount={tours.length}
-				bestSeason={SHOW_BEST_SEASON ? bestSeasonLabel(destination.bestTimeMonths) : null}
-				fromSplit={travel ? { label: 'From Split', value: travel.value } : undefined}
-			/>
 		</div>
 
 		<MobileActionBar target="tours" label="View tours" icon="arrow-down" compact />
@@ -323,21 +306,9 @@ const SHOW_BEST_SEASON = false;
 				row-gap: var(--detail-gap);
 			}
 		}
-		/* ---------- Compact 2.0, phones (board DestDetailCompactH) ---------- */
-		.dest__m-head,
-		.dest__m-only,
-		.dest__tours-row {
-			display: none;
-		}
-
-		@media (max-width: 768px) {
-			.dest {
-				padding-top: 6px;
-			}
-
-			.dest :global(.breadcrumb-nav),
-			.dest :global(.glance),
-			.dest__tours {
+		/* ---------- Compact 2.0 (board DestDetailCompactH) at every width; DK_DestDetail's desktop layout follows ---------- */
+		@media all {
+			.dest :global(.breadcrumb-nav) {
 				display: none;
 			}
 
@@ -505,6 +476,170 @@ const SHOW_BEST_SEASON = false;
 
 			.dest__layout {
 				margin-bottom: 0;
+			}
+		}
+
+		/* ---------- Compact 2.0, phones ---------- */
+		@media (max-width: 768px) {
+			.dest {
+				padding-top: 6px;
+			}
+
+			.dest__layout {
+				grid-template-columns: minmax(0, 1fr);
+				row-gap: var(--detail-gap);
+			}
+		}
+
+		/* ---------- Desktop 2.0 (board DK_DestDetail's desktop block, 1280) ---------- */
+		@media (min-width: 769px) {
+			/* border-box: the base width: 100% plus 80 px of padding would overflow the window. */
+			.dest {
+				max-width: calc(var(--content-max-wide) + 80px);
+				padding: 0 40px;
+			}
+
+			/* The head on the sea band, the band running the full window width. */
+			.dest__m-head {
+				position: relative;
+				padding: 36px 0 26px;
+			}
+
+			.dest__m-head::before {
+				content: '';
+				position: absolute;
+				inset: 0 calc(50% - 50vw);
+				z-index: -1;
+				background: var(--color-sea-band);
+			}
+
+			.dest__m-eyebrow {
+				margin-bottom: 10px;
+				font-size: 13px;
+			}
+
+			.dest__m-title {
+				font-size: 64px;
+				line-height: 0.9;
+			}
+
+			/* Body: the main column and the tours card side by side. The main column's children join the grid,
+			   so the card can sit beside all of them while it stays last in the reading order. */
+			.dest__layout {
+				grid-template-columns: minmax(0, 1fr) 360px;
+				column-gap: 80px;
+				margin-top: 0;
+				padding: 28px 0 96px;
+			}
+
+			.dest__main {
+				display: contents;
+			}
+
+			.dest__main > * {
+				grid-column: 1;
+			}
+
+			.dest__intro {
+				font-size: 16px;
+				line-height: 1.6;
+			}
+
+			.dest__m-h,
+			.dest__section :global(.section-head-plain) {
+				margin-bottom: 18px;
+				font-size: 26px;
+			}
+
+			.dest__section {
+				margin-top: 40px;
+				padding-top: 32px;
+			}
+
+			.dest__nearby-grid {
+				gap: 20px;
+			}
+
+			.dest__nearby-grid :global(.dt-compact) {
+				aspect-ratio: 4 / 3;
+				padding: 18px;
+			}
+
+			.dest__tips li {
+				font-size: 15px;
+			}
+
+			/* "Tours that go here": a sticky card at the right, one tour a row with a 120 px square photo. */
+			#tours {
+				grid-column: 2;
+				grid-row: 1 / span 12;
+				align-self: start;
+				margin: 0;
+				padding: 24px;
+				border: 1px solid var(--color-border-tertiary);
+				border-radius: 20px;
+				background: var(--color-background-primary);
+				box-shadow: var(--shadow-card-raised);
+			}
+
+			#tours :global(.section-head-plain) {
+				font-size: 24px;
+			}
+
+			.dest__tours-row {
+				flex-direction: column;
+				gap: 16px;
+				margin: 0;
+				padding: 0;
+				overflow: visible;
+				scroll-snap-type: none;
+			}
+
+			.dest__tours-row > li {
+				flex: none;
+			}
+
+			.dest__tours-row :global(.tc-compact) {
+				display: grid;
+				grid-template-columns: 120px minmax(0, 1fr);
+				grid-auto-rows: min-content;
+				column-gap: 14px;
+				align-content: center;
+			}
+
+			.dest__tours-row :global(.tc-compact__img) {
+				grid-row: 1 / span 4;
+				width: 120px;
+				height: 120px;
+				aspect-ratio: auto;
+			}
+
+			.dest__tours-row :global(.tc-compact > :not(.tc-compact__img)) {
+				grid-column: 2;
+			}
+
+			.dest__tours-row :global(.tc-compact__name) {
+				margin-top: 0;
+				font-size: 15px;
+			}
+
+			.dest__tours-row :global(.tc-compact__meta),
+			.dest__tours-row :global(.tc-compact__price) {
+				font-size: 13px;
+			}
+		}
+
+		@media (min-width: 769px) and (min-height: 481px) {
+			#tours {
+				position: sticky;
+				top: 100px;
+			}
+		}
+
+		@media (min-width: 769px) and (max-width: 1024px) {
+			.dest__layout {
+				grid-template-columns: minmax(0, 1fr) 300px;
+				column-gap: 40px;
 			}
 		}
 	}

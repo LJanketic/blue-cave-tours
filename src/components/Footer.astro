@@ -150,6 +150,14 @@ const COLUMNS = [
 			padding: 0 var(--page-gutter) var(--space-6);
 		}
 
+		/* Desktop 2.0: the footer sits on the same 1080 column as the bar and the pages (board DK_* .wrap). */
+		@media (min-width: 769px) {
+			.site-footer {
+				max-width: calc(var(--content-max-wide) + 80px);
+				padding-inline: 40px;
+			}
+		}
+
 		.site-footer__grid {
 			display: grid;
 			grid-template-columns: 2fr 1fr 1fr 1fr;

@@ -386,6 +386,8 @@
 
 	/* ---------- 5. Layout, z-index, motion ---------- */
 	--content-max: 960px;
+	--content-max-wide: 1080px; /* Desktop 2.0 column (board DK_*: --dk-w) */
+	--page-gutter-wide: max(40px, calc((100vw - var(--content-max-wide)) / 2)); /* Desktop 2.0: side padding that centres the 1080 column */
 	--page-gutter: 24px;
 	--flow-width: 628px; /* booking and charter column */
 	--legal-width: 680px; /* the whole legal wrap, TOC included */
@@ -410,6 +412,13 @@
 @media (max-width: 1024px) {
 	:root {
 		--section-gap: 56px;
+	}
+}
+
+/* Desktop 2.0 top bar (board DK_*: .ct-bar 76 px). Only where the site header is shown, so checkout keeps its offsets. */
+@media (min-width: 769px) {
+	:root:has(#site-header) {
+		--site-header-height: 76px;
 	}
 }
 

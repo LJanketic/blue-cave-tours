@@ -30,6 +30,8 @@ type Props = {
 	compactHero?: boolean;
 	/** Phones open on a full-bleed photo ([data-phone-hero]): the bar floats over it (Compact 2.0 tour page). */
 	photoOnPhone?: boolean;
+	/** Desktop 2.0: an overlay page whose desktop layout has no photo at the top: a plain solid bar there. */
+	solidWide?: boolean;
 };
 
 const {
@@ -47,6 +49,7 @@ const {
 	back,
 	compactHero = false,
 	photoOnPhone = false,
+	solidWide = false,
 } = Astro.props;
 
 const isHome = (Astro.url.pathname.replace(/\/+$/, '') || '/') === '/';
@@ -66,7 +69,7 @@ const backLink = isHome ? undefined : (back ?? { href: '/', label: 'Back to home
 	<slot name="head" slot="head" />
 	<div class:list={['site-shell', checkout && 'site-shell--checkout']}>
 		<a class="skip-link" href="#main">Skip to content</a>
-		{!checkout && <Header solid={solidNav} back={backLink} compactHero={compactHero} photoOnPhone={photoOnPhone} />}
+		{!checkout && <Header solid={solidNav} back={backLink} compactHero={compactHero} photoOnPhone={photoOnPhone} solidWide={solidWide} />}
 		<slot />
 		{!checkout && <Footer gap={footerGap} />}
 		{!checkout && <FocusClear />}

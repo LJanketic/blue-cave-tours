@@ -17,13 +17,20 @@ type Props = {
 	 * unchanged.
 	 */
 	compact?: boolean;
+	/**
+	 * Desktop 2.0 (board DK_Destinations .dd5-head): the compact head at every
+	 * width, so no photo at all. On desktop: a 13 px kicker and a 64 px display
+	 * title on the sea band, in the 1080 column. Implies `compact`.
+	 */
+	compactWide?: boolean;
 };
 
-const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead, compact = false } = Astro.props;
+const { image, imagePosition = 'center', eyebrow, eyebrowIcon, title, lead, compactWide = false } = Astro.props;
+const compact = Astro.props.compact === true || compactWide;
 
 // Compact: phones get a 1×1 transparent GIF instead of the photo, so the hidden hero costs nothing there.
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-const compactImage = compact
+const compactImage = compact && !compactWide
 	? await getImage({ src: image, widths: [640, 800, 1024, 1280, 1600, 1920], format: 'webp', quality: 70 })
 	: null;
 ---
@@ -33,9 +40,9 @@ const compactImage = compact
 	overlay header. The photo is decorative (alt=""); the default slot holds
 	the filter chips.
 -->
-<section class:list={['photo-hero', compact && 'photo-hero--compact']}>
+<section class:list={['photo-hero', compact && 'photo-hero--compact', compactWide && 'photo-hero--compact-wide']}>
 	{
-		compactImage ? (
+		compactWide ? null : compactImage ? (
 			<picture class="photo-hero__picture">
 				<source media="(max-width: 768px)" srcset={BLANK} />
 				<img
@@ -178,6 +185,44 @@ const compactImage = compact
 				padding-bottom: var(--space-7);
 			}
 		}
+		/* Desktop 2.0 (board DK_Destinations .dd5-head + .dn-sea-only): the head on the sea band, no photo. */
+		@media (min-width: 769px) {
+			.photo-hero--compact-wide {
+				height: auto;
+				background: var(--color-sea-band);
+				color: var(--color-text-primary);
+			}
+
+			.photo-hero--compact-wide::after,
+			.photo-hero--compact-wide .photo-hero__lead,
+			.photo-hero--compact-wide .photo-hero__slot {
+				display: none;
+			}
+
+			.photo-hero--compact-wide .photo-hero__inner {
+				height: auto;
+				max-width: var(--content-max-wide);
+				padding: 44px 40px 20px;
+				box-sizing: content-box;
+			}
+
+			.photo-hero--compact-wide .photo-hero__eyebrow {
+				margin: 0 0 10px;
+				font-size: 13px;
+				letter-spacing: 0.14em;
+				color: var(--color-text-brand);
+			}
+
+			.photo-hero--compact-wide .photo-hero__title {
+				margin: 0;
+				font-size: 64px;
+				line-height: 0.9;
+				letter-spacing: 0;
+				text-shadow: none;
+				color: var(--color-text-primary);
+			}
+		}
+
 		/* Compact 2.0, phones (board DestinationsCompactD .dd5-head + .dn-sea-only). */
 		@media (max-width: 768px) {
 			.photo-hero--compact {
