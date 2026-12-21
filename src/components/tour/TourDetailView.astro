@@ -1066,6 +1066,11 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				grid-template-columns: minmax(0, 1fr) 340px;
 				column-gap: 40px;
 			}
+
+			/* The meeting point is wider than its tile here: let it wrap instead of running under the next one. */
+			.tour__line a {
+				white-space: normal;
+			}
 		}
 	}
 </style>

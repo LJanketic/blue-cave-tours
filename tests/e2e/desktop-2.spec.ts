@@ -185,6 +185,18 @@ test.describe('tour: the photos after the first wait for the visitor', () => {
 	});
 });
 
+test('tour on a tablet: the name clears the photo buttons, the meeting point stays in its tile', async ({ page }) => {
+	for (const width of [769, 820, 1024]) {
+		await page.setViewportSize({ width, height: 1000 });
+		await page.goto('/tours/blue-cave-hvar-5-islands/');
+		const name = await box(page, '.tour-hero-c__name');
+		const nav = await box(page, '.tour-hero-c__nav');
+		expect(name.y + name.height).toBeLessThanOrEqual(nav.y);
+		const spill = await page.locator('.tour__section--know .info-tile').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length);
+		expect(spill).toBe(0);
+	}
+});
+
 test('destination: gallery grid, tours card at the right, the lightbox opens', async ({ page }) => {
 	await page.goto('/destinations/blue-cave/');
 	expect(await page.evaluate(() => document.querySelectorAll('h1').length)).toBe(1);

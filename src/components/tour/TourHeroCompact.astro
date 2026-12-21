@@ -298,6 +298,13 @@ const real = photos.filter((photo) => photo.src);
 		}
 	}
 
+	/* Tablets: a long name reaches the photo buttons, so it sits on its own line above them. */
+	@media (min-width: 769px) and (max-width: 1024px) and (min-height: 501px) {
+		.tour-hero-c__title {
+			bottom: 164px;
+		}
+	}
+
 	/* Arrival (board .ct-hero ctDrop): the photo pours down from under the bar, the name rises in.
 	   A clip, not a height change, so nothing below moves. */
 	@media (prefers-reduced-motion: no-preference) {
