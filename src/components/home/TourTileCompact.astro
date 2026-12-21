@@ -13,9 +13,10 @@ import type { TourCardDTO } from '../../lib/cards';
 import { cardPhotoSrc } from '../../lib/cards';
 import { formatEuro, formatFromPrice } from '../../lib/price';
 
-type Props = { tour: TourCardDTO; privateBoatPrice?: number };
+/** `lead`: the card the home grid draws wider when "Group" would leave its last row short (desktop only). */
+type Props = { tour: TourCardDTO; privateBoatPrice?: number; lead?: boolean };
 
-const { tour, privateBoatPrice } = Astro.props;
+const { tour, privateBoatPrice, lead = false } = Astro.props;
 const hasGroup = tour.types.includes('group');
 const hasPrivate = tour.types.includes('private');
 const kind = hasGroup && hasPrivate ? 'Group or private' : hasPrivate ? 'Private' : 'Group tour';
@@ -28,6 +29,7 @@ const both = hasGroup && hasPrivate;
 	href={`/tours/${tour.slug}/`}
 	data-group={hasGroup ? '' : undefined}
 	data-private={hasPrivate ? '' : undefined}
+	data-lead={lead ? '' : undefined}
 >
 	<span class="home-tile__img">
 		{tour.photo && <img src={cardPhotoSrc(tour.photo)} srcset={tour.photo.srcset} sizes="(min-width: 1025px) 360px, (min-width: 769px) 460px, 236px" alt={tour.photo.alt} loading="lazy" decoding="async" />}

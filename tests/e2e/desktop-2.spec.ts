@@ -62,6 +62,27 @@ test('home: the chips filter the rows and stick under the bar', async ({ page })
 	expect(chips.y).toBeLessThanOrEqual(76);
 });
 
+for (const width of [1280, 820]) {
+	test(`home: the tour grid ends on a full row under every chip (${width} px)`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto('/');
+		for (const filter of ['all', 'group', 'private']) {
+			await page.locator(`.home-m__chip[data-filter="${filter}"]`).click();
+			const row = page.locator('.home-m__sec--tours .home-m__row--tours');
+			const { rights, edge } = await row.evaluate((el) => {
+				const cards = [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
+				const tops = [...new Set(cards.map((r) => Math.round(r.top)))];
+				return {
+					rights: tops.map((top) => Math.round(Math.max(...cards.filter((r) => Math.round(r.top) === top).map((r) => r.right)))),
+					edge: Math.round(el.getBoundingClientRect().right),
+				};
+			});
+			expect(rights.length).toBeGreaterThan(1);
+			for (const right of rights) expect(Math.abs(right - edge)).toBeLessThanOrEqual(1);
+		}
+	});
+}
+
 test('destinations: the head on the sea band, sticky region labels, three across', async ({ page }) => {
 	await page.goto('/destinations/');
 	await expect(page.locator('h1')).toHaveText('Destinations');

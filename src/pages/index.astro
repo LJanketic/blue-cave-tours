@@ -87,6 +87,19 @@ const strip = await getImage({ src: HERO_IMAGE.src, widths: [640, 1280, 1920], f
 const introImage = strip.srcSet.values.find((v) => v.descriptor === '1920w')?.url ?? strip.src;
 
 const cardBySlug = new Map(popularTours.map((tour) => [tour.slug, tour]));
+
+/*
+ * "Our tours" from 769 px is a grid of three (tablets: two). One card is drawn wider so the last row always ends
+ * full, whichever chip is on: "Build your own" where it shows (All, Private), else the first group tour.
+ * The spans follow the number of cards, so adding a tour can't open a hole again.
+ */
+const fillSpan = (cards: number, columns: number): number => ((columns - (cards % columns)) % columns) + 1;
+const groupCount = popularTours.filter((tour) => tour.types.includes('group')).length;
+const privateCount = popularTours.filter((tour) => tour.types.includes('private')).length;
+const leadGroupSlug = popularTours.find((tour) => tour.types.includes('group'))?.slug;
+const tourSpans = Object.entries({ all: popularTours.length + 1, group: groupCount, private: privateCount + 1 })
+	.map(([filter, cards]) => `--span-${filter}: ${fillSpan(cards, 3)}; --span-${filter}-tablet: ${fillSpan(cards, 2)}`)
+	.join('; ');
 const kindsLabel = (group: boolean, priv: boolean): string => (group && priv ? 'Group or private' : priv ? 'Private' : 'Group');
 const phoneRegions = await Promise.all(
 	HOME_REGIONS.map(async (region) => {
@@ -223,8 +236,8 @@ const phoneRegions = await Promise.all(
 						<h2 id="m-tours-heading" class="home-m__h2" data-tours-heading>Our tours</h2>
 						<a class="home-m__all" href="/tours/" aria-label="All tours"><i class="ti ti-arrow-right" aria-hidden="true"></i></a>
 					</div>
-					<div class="home-m__row home-m__row--tours">
-						{popularTours.map((tour) => <TourTileCompact tour={tour} privateBoatPrice={privateBoatPrice(tour.slug)} />)}
+					<div class="home-m__row home-m__row--tours" style={tourSpans}>
+						{popularTours.map((tour) => <TourTileCompact tour={tour} privateBoatPrice={privateBoatPrice(tour.slug)} lead={tour.slug === leadGroupSlug} />)}
 						<a class="home-m__own" href={charterUrl()} data-private>
 							<span class="home-m__own-badge">Private</span>
 							<i class="ti ti-crown home-m__own-icon" aria-hidden="true"></i>
@@ -360,6 +373,9 @@ const phoneRegions = await Promise.all(
 			root.dataset.homeFilter = filter;
 			for (const chip of chips.querySelectorAll('[data-filter]')) chip.setAttribute('aria-pressed', String(chip === button));
 			if (heading) heading.textContent = HEADINGS[filter] ?? HEADINGS.all;
+			// "Group" draws the first group tour wider on desktop: let the browser pick a photo that is large enough.
+			const lead = root.querySelector<HTMLImageElement>('.home-m__sec--tours [data-lead] img');
+			if (lead && filter === 'group') lead.sizes = '(min-width: 769px) 800px, 236px';
 			for (const row of root.querySelectorAll<HTMLElement>('.home-m__row--tours')) row.scrollTo({ left: 0 });
 			// A region whose tours and places are all filtered out goes too.
 			for (const region of root.querySelectorAll<HTMLElement>('[data-home-region]')) {
@@ -1387,6 +1403,19 @@ const phoneRegions = await Promise.all(
 				align-items: stretch;
 			}
 
+			/* One wider card fills the last row (the spans are counted in the frontmatter). */
+			[data-home-filter='all'] .home-m__own {
+				grid-column: span var(--span-all);
+			}
+
+			[data-home-filter='private'] .home-m__own {
+				grid-column: span var(--span-private);
+			}
+
+			[data-home-filter='group'] .home-m__sec--tours :global(.home-tile[data-lead]) {
+				grid-column: span var(--span-group);
+			}
+
 			.home-m__own {
 				aspect-ratio: auto;
 				height: 420px;
@@ -1512,6 +1541,18 @@ const phoneRegions = await Promise.all(
 
 			.home-m__sec--tours .home-m__row--tours {
 				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+
+			[data-home-filter='all'] .home-m__own {
+				grid-column: span var(--span-all-tablet);
+			}
+
+			[data-home-filter='private'] .home-m__own {
+				grid-column: span var(--span-private-tablet);
+			}
+
+			[data-home-filter='group'] .home-m__sec--tours :global(.home-tile[data-lead]) {
+				grid-column: span var(--span-group-tablet);
 			}
 
 			.home-m__row--region {
