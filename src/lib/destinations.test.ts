@@ -16,7 +16,9 @@ describe('bestSeasonLabel', () => {
 	});
 
 	it('stays off the destination pages until the operator gives the months', () => {
-		expect(readFileSync('src/pages/destinations/[slug].astro', 'utf8')).toContain('const SHOW_BEST_SEASON = false;');
+		// Desktop 2.0 dropped the "at a glance" aside that held the row: the page shows no best season at all.
+		const page = readFileSync('src/pages/destinations/[slug].astro', 'utf8');
+		expect(page).not.toMatch(/bestSeasonLabel|bestTimeMonths|<DestinationGlance/);
 	});
 });
 

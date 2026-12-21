@@ -1,6 +1,6 @@
 ---
 /**
- * Tour detail (spec §6.3, board 03): gallery, the main column (intro,
+ * Tour detail (spec §6.3, board 03): photo hero, the main column (intro,
  * itinerary, inclusions, good to know, please note) and the sticky booking
  * aside, with a mobile action bar that leads to it.
  *
@@ -10,7 +10,9 @@
  * card · FAQ, with hairlines between sections and an orange sticky bar. The
  * booking card keeps today's content and hands off to the unchanged checkout
  * (no date strip or guest steppers: checkout takes no prefill, decided 9 Dec).
- * Same DOM as desktop; desktop is unchanged.
+ * Same DOM as desktop. Desktop 2.0 (board DK_Tour, Dec 2026) uses the same
+ * hero and look at every width, with the main column and a sticky booking card
+ * side by side on the 1080 column.
  */
 import type { TourDetail } from '../../types/tour';
 import { contactHrefForTour, groupBookHref, isGroupTour, PRIVATE_PLANNER_SLUG, privateBookHref } from '../../lib/booking';
@@ -24,7 +26,7 @@ import { meetingPointLines, privateOnlyFromPrice, showsBestseller, tourBreadcrum
 import { WHY_GO_PRIVATE, WHY_GO_PRIVATE_TOURS } from '../../data/private-tours';
 import { GALLERY_PHOTO_SIZE, toGalleryView } from '../../data/tour-photos';
 import { getDestinationsForTour } from '../../lib/destinations';
-import ImageGallery, { type GalleryTag } from '../vue/ImageGallery.vue';
+import ImageGallery from '../vue/ImageGallery.vue';
 import Breadcrumb from '../ui/Breadcrumb.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import Timeline from '../ui/Timeline.astro';
@@ -51,19 +53,19 @@ const { primary, secondary } = tourCtas(tour, {
 });
 
 // Order as on board 03: private first, then group.
-const heroTags: GalleryTag[] = [];
-if (tour.types.includes('private')) heroTags.push({ icon: 'crown', label: isGroup ? 'Private available' : 'Private experience', tone: 'private' });
-if (isGroup) heroTags.push({ icon: 'users', label: 'Group tour', tone: 'brand' });
-if (showsBestseller(tour)) heroTags.push({ icon: 'star', label: 'Best seller', tone: 'tip' });
+// The hero's small line over the name.
+const heroTags: string[] = [];
+if (tour.types.includes('private')) heroTags.push(isGroup ? 'Private available' : 'Private experience');
+if (isGroup) heroTags.push('Group tour');
+if (showsBestseller(tour)) heroTags.push('Best seller');
 
-// The gallery opens on its first real photo: tour.image is only a placeholder (§3.4).
-const galleryPhotos = await Promise.all(
+// The hero opens on the first real photo: tour.image is only a placeholder (§3.4).
+const heroPhotos = await Promise.all(
 	[tour.image, ...tour.gallery].map((photo) => toGalleryView(photo, 'sailboat', GALLERY_PHOTO_SIZE)),
 );
 
 const crumbs = tourBreadcrumbs(tour);
-// The phone hero's small line over the name: the same labels as the gallery tags.
-const heroEyebrow = heroTags.map((tag) => tag.label).join(' · ');
+const heroEyebrow = heroTags.join(' · ');
 
 // "From" prices are the low-season prices, whatever today's season. A private-only tour paid
 // online shows its boat price instead ("From €1,200 / boat", board "Tours — before vs after").
@@ -94,12 +96,13 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 ---
 
 <article class="tour">
-	<TourHeroCompact photos={galleryPhotos} eyebrow={heroEyebrow} title={tour.title} />
+	<TourHeroCompact photos={heroPhotos} eyebrow={heroEyebrow} title={tour.title} />
+	{/* The full-screen viewer behind the hero's count: desktop only, and no photo loads until it opens. */}
+	{heroPhotos.some((photo) => photo.src) && <ImageGallery client:media="(min-width: 769px)" photos={heroPhotos} dialogOnly />}
 	<Breadcrumb items={crumbs} />
-	<ImageGallery client:visible photos={galleryPhotos} tags={heroTags} />
 
 	<div class="tour__layout" data-arrive="body" data-reveal>
-		<div class="tour__main">
+		<div class="tour__main" data-reveal-into>
 			<h1 class="tour__title">{tour.title}</h1>
 			<p class="tour__meta">
 				<span><i class="ti ti-clock" aria-hidden="true"></i> {duration}</span>
@@ -763,14 +766,13 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 			scroll-margin-top: 72px;
 			scroll-margin-bottom: 88px;
 		}
-		/* ---------- Compact 2.0, phones (board TourCompactD) ---------- */
-		@media (max-width: 768px) {
+		/* ---------- Compact 2.0 (board TourCompactD) at every width; DK_Tour's desktop layout follows ---------- */
+		@media all {
 			.tour {
 				padding-top: 0;
 			}
 
-			.tour :global(.breadcrumb-nav),
-			.tour :global(.gallery-ui) {
+			.tour :global(.breadcrumb-nav) {
 				display: none;
 			}
 
@@ -782,26 +784,6 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				overflow: hidden;
 				clip: rect(0 0 0 0);
 				white-space: nowrap;
-			}
-
-			/* One column in the board's order: the main column's sections and the booking card become siblings. */
-			.tour__layout {
-				display: flex;
-				flex-direction: column;
-				row-gap: 0;
-				margin-bottom: 40px;
-			}
-
-			.tour__main {
-				display: contents;
-			}
-
-			.tour__meta {
-				order: 0;
-				justify-content: center;
-				gap: var(--space-2) var(--space-4);
-				margin: 20px 0 var(--space-5);
-				font-size: var(--font-size-xs);
 			}
 
 			.tour__meta > span[aria-hidden='true'] {
@@ -831,15 +813,6 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				color: var(--color-category-private-text);
 				text-decoration: none;
 				white-space: nowrap;
-			}
-
-			/* Full width in the column: the facts row centres on the screen, the hairlines and the booking card span it (board .ct-bk). */
-			.tour__layout {
-				align-items: stretch;
-			}
-
-			.tour__aside {
-				align-self: stretch;
 			}
 
 			/* Hairlines between sections; Not included pairs with Included under one line. */
@@ -899,7 +872,6 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 
 			/* The booking card (board .ct-bk): raised white card, display title, orange button. */
 			.tour__aside {
-				margin: 0 0 32px;
 				padding: 24px;
 				border: 1px solid var(--color-border-tertiary);
 				border-radius: var(--radius-xl);
@@ -908,12 +880,18 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 			}
 
 			.tour__book-heading {
+				position: static;
+				width: auto;
+				height: auto;
 				margin: 0 0 var(--space-3);
+				overflow: visible;
+				clip: auto;
 				font-family: var(--font-display);
 				font-size: 24px;
 				font-weight: var(--font-weight-bold);
 				line-height: 1;
 				text-transform: uppercase;
+				white-space: normal;
 			}
 
 			.tour :global(.tour__cta.button--primary) {
@@ -929,8 +907,9 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				border-radius: var(--radius-lg);
 			}
 
-			.tour :global(.tour__cta--secondary .crown-icon),
-			.tour :global(.tour__cta--secondary svg) {
+			/* Not while hovered or focused: CrownIcon fills the crown orange then (handoff G8). */
+			.tour :global(.tour__cta--secondary:not(:hover):not(:focus-visible) .crown-icon),
+			.tour :global(.tour__cta--secondary:not(:hover):not(:focus-visible) svg) {
 				color: var(--color-category-private-icon);
 			}
 
@@ -966,6 +945,134 @@ const faqHeading = tour.seoHeadings?.faq ?? `Questions about the ${tour.title}`;
 				padding: var(--space-3) var(--space-4);
 				font-size: var(--font-size-sm);
 				font-weight: var(--font-weight-medium);
+			}
+		}
+
+		/* ---------- Compact 2.0, phones: one column in the board's order ---------- */
+		@media (max-width: 768px) {
+			/* The main column's sections and the booking card become siblings. */
+			.tour__layout {
+				display: flex;
+				flex-direction: column;
+				row-gap: 0;
+				margin-bottom: 40px;
+			}
+
+			.tour__main {
+				display: contents;
+			}
+
+			.tour__meta {
+				order: 0;
+				justify-content: center;
+				gap: var(--space-2) var(--space-4);
+				margin: 20px 0 var(--space-5);
+				font-size: var(--font-size-xs);
+			}
+
+			/* Full width in the column: the facts row centres on the screen, the hairlines and the booking card span it (board .ct-bk). */
+			.tour__layout {
+				align-items: stretch;
+			}
+
+			.tour__aside {
+				align-self: stretch;
+				margin: 0 0 32px;
+			}
+		}
+
+		/* ---------- Desktop 2.0 (board DK_Tour's desktop block, 1280) ---------- */
+		@media (min-width: 769px) {
+			/* The hero runs edge to edge; the body sits on the 1080 column. */
+			.tour {
+				max-width: none;
+				padding: 0;
+			}
+
+			.tour__layout {
+				grid-template-columns: minmax(0, 1fr) 400px;
+				column-gap: 80px;
+				max-width: var(--content-max-wide);
+				margin: 0 auto;
+				padding: 32px 40px 88px;
+				box-sizing: content-box;
+			}
+
+			.tour__main {
+				display: flex;
+				flex-direction: column;
+				min-width: 0;
+			}
+
+			/* The facts row, left-aligned. */
+			.tour__meta {
+				order: 0;
+				gap: 12px 28px;
+				margin: 0 0 24px;
+				font-size: 15px;
+				color: var(--color-text-primary);
+			}
+
+			.tour__meta .ti {
+				font-size: 18px;
+			}
+
+			.tour__section {
+				padding: 44px 0 40px;
+			}
+
+			.tour__section--excluded {
+				padding-top: 0;
+			}
+
+			.tour__section :global(.section-head-plain) {
+				margin-bottom: 18px;
+				font-size: 26px;
+			}
+
+			.tour__intro {
+				font-size: 16px;
+				line-height: 1.6;
+			}
+
+			.tour__list li {
+				font-size: 15px;
+			}
+
+			/* Good to know: two tiles a row. [DEVIATE] the board's four fit its one-line tiles; ours hold paragraphs. */
+			.tour__section--know :global(.info-tile-grid) {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+
+			/* The booking card at the right, beside the whole main column. */
+			.tour__aside {
+				grid-column: 2;
+				grid-row: 1;
+				align-self: start;
+			}
+
+			.tour__book-heading {
+				font-size: 24px;
+			}
+		}
+
+		/* Sticky only where the window is tall enough (§11.14: short viewports never pin). */
+		@media (min-width: 769px) and (min-height: 481px) {
+			.tour__aside {
+				position: sticky;
+				top: 100px;
+			}
+		}
+
+		@media (min-width: 769px) and (max-width: 1024px) {
+			.tour__layout {
+				grid-template-columns: minmax(0, 1fr) 340px;
+				column-gap: 40px;
+			}
+
+			/* The meeting point is wider than its tile here: let it wrap instead of running under the next one. */
+			.tour__line a {
+				white-space: normal;
 			}
 		}
 	}

@@ -14,6 +14,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { GalleryViewPhoto } from '../../data/tour-photos';
 import type { BadgeTone } from '../ui/Badge.vue';
 import Badge from '../ui/Badge.vue';
+import { onOpenGallery } from '../../lib/open-gallery';
 
 export type GalleryTag = { icon: string; label: string; tone: BadgeTone };
 
@@ -23,8 +24,10 @@ const props = withDefaults(
 		tags?: GalleryTag[];
 		/** Compact 2.0 on phones (≤ 768 px): one rounded photo, three thumbnails, the last with "+N"; dots in the viewer. Desktop is unchanged. */
 		compact?: boolean;
+		/** Only the full-screen viewer; the page opens it (src/lib/open-gallery.ts). The tour hero shows the photos itself. */
+		dialogOnly?: boolean;
 	}>(),
-	{ tags: () => [], compact: false },
+	{ tags: () => [], compact: false, dialogOnly: false },
 );
 
 const THUMB_COUNT = 4;
@@ -64,11 +67,11 @@ function thumbLabel(position: number): string {
 function activate(at: number, event: Event) {
 	if (!hydrated.value) return;
 	event.preventDefault();
-	void open(at, event);
+	void open(at, event.currentTarget as HTMLElement);
 }
 
-async function open(at: number, event: Event) {
-	opener = event.currentTarget as HTMLElement;
+async function open(at: number, from: HTMLElement) {
+	opener = from;
 	index.value = at;
 	opened.value = true;
 	dialog.value?.showModal();
@@ -131,18 +134,21 @@ function onPointerUp(event: PointerEvent) {
 	if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
 }
 
+let stopListening: (() => void) | undefined;
 onMounted(() => {
 	hydrated.value = true;
+	if (props.dialogOnly) stopListening = onOpenGallery((request) => void open(request.index, request.opener));
 });
 
 onBeforeUnmount(() => {
+	stopListening?.();
 	document.documentElement.style.overflow = '';
 });
 </script>
 
 <template>
 	<div :class="['gallery-ui', compact && 'gallery-ui--compact']">
-		<div class="gallery-ui__hero-wrap">
+		<div v-if="!dialogOnly" class="gallery-ui__hero-wrap">
 			<a
 				v-if="count > 0"
 				class="gallery-ui__hero"
@@ -176,7 +182,7 @@ onBeforeUnmount(() => {
 			</ul>
 		</div>
 
-		<ul v-if="thumbs.length" class="gallery-ui__thumbs" role="list">
+		<ul v-if="!dialogOnly && thumbs.length" class="gallery-ui__thumbs" role="list">
 			<li v-for="(photo, position) in thumbs" :key="photo.src">
 				<a
 					class="gallery-ui__thumb"
@@ -187,7 +193,7 @@ onBeforeUnmount(() => {
 					@keydown.space="activate(position + 1, $event)"
 				>
 					<!-- The link's label names it; the alt is there for image search. -->
-					<img :src="photo.src" :srcset="photo.srcset" sizes="(max-width: 768px) 25vw, 222px" :alt="photo.alt" loading="lazy" decoding="async" />
+					<img :src="photo.src" :srcset="photo.srcset" sizes="(max-width: 768px) 25vw, 360px" :alt="photo.alt" loading="lazy" decoding="async" />
 					<span v-if="position === thumbs.length - 1 && moreCount > 0" class="gallery-ui__more" aria-hidden="true">
 						+{{ moreCount }}
 					</span>
@@ -227,7 +233,8 @@ onBeforeUnmount(() => {
 			<ol v-if="compact && count > 1" class="gallery-ui__dots" aria-hidden="true">
 				<li v-for="(photo, position) in realPhotos" :key="photo.src" :class="{ 'is-on': position === index }"></li>
 			</ol>
-			<ul v-if="count > 1" class="gallery-ui__strip" role="list">
+			<!-- Firefox loads lazy photos inside a closed dialog: the viewer alone waits until it opens. -->
+			<ul v-if="count > 1 && (opened || !dialogOnly)" class="gallery-ui__strip" role="list">
 				<li v-for="(photo, position) in realPhotos" :key="photo.src">
 					<button
 						type="button"
@@ -537,6 +544,87 @@ onBeforeUnmount(() => {
 			justify-content: flex-start;
 		}
 	}
+	/* Desktop 2.0 (board DK_DestDetail .dd8-gal at 1280): the big photo and three stacked thumbnails, 460 px tall. */
+	@media (min-width: 769px) {
+		.gallery-ui--compact {
+			display: grid;
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+			grid-template-rows: 460px;
+			gap: 10px;
+		}
+
+		/* One photo (or none yet): it takes the whole width. */
+		.gallery-ui--compact:not(:has(.gallery-ui__thumbs)) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.gallery-ui--compact .gallery-ui__hero-wrap {
+			min-height: 0;
+			height: 100%;
+			margin: 0;
+		}
+
+		.gallery-ui--compact .gallery-ui__hero {
+			aspect-ratio: auto;
+			height: 100%;
+			max-height: none;
+			border-radius: 20px;
+			background: var(--color-background-photo-placeholder);
+		}
+
+		.gallery-ui--compact .gallery-ui__tags,
+		.gallery-ui--compact .gallery-ui__count-full,
+		.gallery-ui--compact .gallery-ui__more:not(.gallery-ui__more--compact),
+		.gallery-ui--compact .gallery-ui__thumbs li:nth-child(n + 4) {
+			display: none;
+		}
+
+		.gallery-ui--compact .gallery-ui__count {
+			right: 14px;
+			bottom: 14px;
+			height: 32px;
+			padding: 0 12px;
+			border-radius: var(--radius-pill);
+			background: var(--color-surface-glass-dark);
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
+			box-shadow: none;
+			color: var(--color-text-on-image);
+			font-size: 13px;
+			font-weight: var(--font-weight-semibold);
+		}
+
+		.gallery-ui--compact .gallery-ui__count-short,
+		.gallery-ui--compact .gallery-ui__more--compact {
+			display: flex;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumbs {
+			grid-template-columns: minmax(0, 1fr);
+			grid-auto-rows: minmax(0, 1fr); /* up to three, sharing the height */
+			gap: 10px;
+			min-height: 0;
+			height: 100%;
+			margin: 0;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumbs li {
+			min-height: 0;
+		}
+
+		.gallery-ui--compact .gallery-ui__thumb {
+			aspect-ratio: auto;
+			height: 100%;
+			border-radius: 16px;
+			background: var(--color-background-photo-placeholder);
+		}
+
+		.gallery-ui--compact .gallery-ui__more--compact {
+			background: var(--color-overlay-thumb);
+			font-size: 20px;
+		}
+	}
+
 	/* Compact 2.0 on phones (board DestDetailCompactH .dd8-*). */
 	.gallery-ui__count-short,
 	.gallery-ui__more--compact,

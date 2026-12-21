@@ -90,14 +90,15 @@ test('without JavaScript every tour is listed', async ({ browser }) => {
 // Dubrovnik has no photos of its own places yet (22 Oct feedback: a Hvar photo read as the wrong city).
 const NO_PHOTOS_YET = ['/tours/dubrovnik-one-way/'];
 
-test('every tour page opens its gallery on a real photo and has no Highlights section', async ({ page }) => {
+// Desktop 2.0 (Dec 2026): the Compact hero shows the photos at every width (the old gallery is hidden).
+test('every tour page opens its hero on a real photo and has no Highlights section', async ({ page }) => {
 	await page.goto('/tours/');
 	const links = await page.locator('.tours-results__grid a.tour-card-ui').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
 	expect(links.length).toBeGreaterThan(5);
 	for (const href of links) {
 		await page.goto(href);
-		if (NO_PHOTOS_YET.includes(href)) await expect(page.locator('.gallery-ui__hero--placeholder'), href).toBeVisible();
-		else await expect(page.locator('.gallery-ui__hero img'), href).toHaveAttribute('src', /.+/);
+		if (NO_PHOTOS_YET.includes(href)) await expect(page.locator('.tour-hero-c__slide--empty'), href).toBeVisible();
+		else await expect(page.locator('img.tour-hero-c__slide').first(), href).toHaveAttribute('src', /.+/);
 		await expect(page.getByRole('heading', { name: 'Highlights' }), href).toHaveCount(0);
 	}
 });

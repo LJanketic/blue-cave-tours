@@ -34,11 +34,12 @@ test('"View tour" on desktop stays grey until the card is hovered', async ({ pag
 	await expect.poll(() => ctaBackground(page)).toBe(blue);
 });
 
+// Desktop 2.0 (Dec 2026): the board has no visible breadcrumb at any width; the markup and the JSON-LD stay.
 test('a tour breadcrumb is Tours › the tour, in the page and in the JSON-LD', async ({ page }) => {
 	await page.goto('/tours/golden-horn-brac-hvar/');
-	const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem');
+	const crumbs = page.locator('nav.breadcrumb-nav li');
 	await expect(crumbs).toHaveCount(2);
-	await expect(crumbs.first().getByRole('link', { name: 'Tours' })).toHaveAttribute('href', '/tours/');
+	await expect(crumbs.first().locator('a')).toHaveAttribute('href', '/tours/');
 	await expect(crumbs.last()).toHaveAttribute('aria-current', 'page');
 
 	// The JSON-LD is only emitted when the site URL is set (PUBLIC_SITE_URL).

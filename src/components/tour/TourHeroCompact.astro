@@ -1,10 +1,17 @@
 ---
 /**
- * Compact 2.0 tour hero, phones only (board TourCompactD .ct-hero): the
- * photos edge to edge in a swipe strip, the tour's name on the photo, a
- * "1 / N" count, and slow waves melting into the white page. CSS only,
- * apart from the count, which follows the swipe. Hidden above 768 px; the
- * first photo isn't downloaded there (a blank <source> for wide screens).
+ * Compact 2.0 tour hero at every width (board TourCompactD .ct-hero; DK_Tour
+ * on desktop): the photos edge to edge in a swipe strip, the tour's name on
+ * the photo, a "1 / N" count, and slow waves melting into the white page.
+ * Desktop: 600 px under the bar, the name at 76 px in the 1080 column, and
+ * previous / next buttons by the count (no swipe with a mouse).
+ *
+ * Loading: on phones the browser's own lazy loading fetches the photos. Above
+ * 768 px it would fetch every full-width photo with the page (they sit within
+ * its preload distance), so the script takes the photos after the first off
+ * until the visitor turns to the hero: pointer over it, focus in it, a touch
+ * or a scroll. Without JavaScript nothing is taken off: every photo loads
+ * lazily in the scrolling strip.
  *
  * The name here is visual only (aria-hidden); the page's real h1 stays in the
  * main column for screen readers and search.
@@ -16,7 +23,8 @@ type Props = { photos: GalleryViewPhoto[]; eyebrow?: string; title: string };
 
 const { photos, eyebrow, title } = Astro.props;
 const real = photos.filter((photo) => photo.src);
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+/** The srcset's last candidate is the largest width. */
+const fullSrc = (photo: GalleryViewPhoto): string | undefined => photo.srcset?.split(',').pop()?.trim().split(' ')[0] ?? photo.src;
 ---
 
 <div class="tour-hero-c" data-phone-hero>
@@ -25,10 +33,7 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 			real.length > 0 ? (
 				real.map((photo, index) =>
 					index === 0 ? (
-						<picture class="tour-hero-c__slide">
-							<source media="(min-width: 769px)" srcset={BLANK} />
-							<img src={photo.src} srcset={photo.srcset} sizes="100vw" alt={photo.alt} fetchpriority="high" decoding="async" />
-						</picture>
+						<img class="tour-hero-c__slide" src={photo.src} srcset={photo.srcset} sizes="100vw" alt={photo.alt} fetchpriority="high" decoding="async" />
 					) : (
 						<img class="tour-hero-c__slide" src={photo.src} srcset={photo.srcset} sizes="100vw" alt={photo.alt} loading="lazy" decoding="async" />
 					),
@@ -42,26 +47,93 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 	</div>
 	{
 		real.length > 1 && (
+			// Inline and right after the strip: it has to run before the first layout starts the lazy loads.
+			<script is:inline>
+				if (matchMedia('(min-width: 769px)').matches) {
+					document.currentScript.parentElement.querySelectorAll('[data-hero-track] img[loading="lazy"]').forEach(function (img) {
+						img.dataset.src = img.getAttribute('src');
+						img.dataset.srcset = img.getAttribute('srcset') || '';
+						img.removeAttribute('srcset');
+						img.removeAttribute('src');
+					});
+				}
+			</script>
+		)
+	}
+	{
+		real.length > 1 && (
 			<span class="tour-hero-c__count" aria-hidden="true">
 				<i class="ti ti-photo" />
 				<span data-hero-pos>1</span> / {real.length}
 			</span>
 		)
 	}
+	{
+		// Desktop: the count opens the full-screen gallery (TourDetailView's dialog). Without JavaScript it's a link to the first photo.
+		real.length > 0 && (
+			<a class="tour-hero-c__open" data-hero-open href={fullSrc(real[0])}>
+				<i class="ti ti-photo" aria-hidden="true" />
+				{real.length > 1 ? (
+					<span>
+						<span data-hero-open-pos>1</span> / {real.length}
+						<span class="sr-only">, view all photos</span>
+					</span>
+				) : (
+					<span>View photo</span>
+				)}
+			</a>
+		)
+	}
+	{
+		real.length > 1 && (
+			<div class="tour-hero-c__nav">
+				<button type="button" class="tour-hero-c__step" data-hero-step="-1" aria-label="Previous photo">
+					<i class="ti ti-chevron-left" aria-hidden="true" />
+				</button>
+				<button type="button" class="tour-hero-c__step" data-hero-step="1" aria-label="Next photo">
+					<i class="ti ti-chevron-right" aria-hidden="true" />
+				</button>
+			</div>
+		)
+	}
 	<div class="tour-hero-c__title" aria-hidden="true">
 		{eyebrow && <p class="tour-hero-c__eyebrow">{eyebrow}</p>}
 		<p class="tour-hero-c__name display">{title}</p>
 	</div>
+	{real.length > 1 && <span class="tour-hero-c__ring" aria-hidden="true" />}
 	<SeaWaves />
 </div>
 
 <style>
 	@layer components {
-		.tour-hero-c {
+		.tour-hero-c__nav,
+		.tour-hero-c__open {
 			display: none;
 		}
 
-		@media (max-width: 768px) {
+		/* The strip's focus ring, drawn over the shades (its own outline would be clipped at the hero's edges). */
+		.tour-hero-c__ring {
+			position: absolute;
+			inset: calc(var(--site-header-height) + 8px) 8px 72px;
+			z-index: 5;
+			display: none;
+			border: 3px solid var(--color-text-on-image);
+			border-radius: var(--radius-lg);
+			box-shadow:
+				0 0 0 2px var(--color-background-hero),
+				inset 0 0 0 2px var(--color-background-hero);
+			pointer-events: none;
+		}
+
+		.tour-hero-c__track:focus-visible {
+			outline: none;
+		}
+
+		.tour-hero-c__track:focus-visible ~ .tour-hero-c__ring {
+			display: block;
+		}
+
+		@media all {
 			.tour-hero-c {
 				position: relative;
 				display: block;
@@ -182,9 +254,152 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 			}
 		}
 
+	/* Desktop 2.0 (board DK_Tour .ct-hero at 1280). */
+	@media (min-width: 769px) {
+		.tour-hero-c {
+			height: 600px;
+			/* The bar is 76 px plus its hairline. */
+			margin: calc(-1 * var(--site-header-height) - 1px) 0 0;
+		}
+
+		.tour-hero-c::before {
+			height: 160px;
+			background: var(--color-overlay-bar-wide);
+		}
+
+		/* The small line sits up to 320 px above the foot here: the shade reaches past it (4.5:1 on any photo). */
+		.tour-hero-c::after {
+			height: 480px;
+			background: var(--color-overlay-hero-wide);
+		}
+
+		/* Short windows: the title and the photo controls stay above the fold. */
+		@media (max-height: 700px) {
+			.tour-hero-c {
+				height: max(380px, calc(100vh - 60px));
+			}
+		}
+
+		.tour-hero-c__slide,
+		.tour-hero-c__slide img {
+			object-position: 50% 70%;
+		}
+
+		.tour-hero-c__title {
+			left: var(--page-gutter-wide);
+			right: auto;
+			bottom: 120px;
+			max-width: 720px;
+		}
+
+		.tour-hero-c__eyebrow {
+			width: fit-content;
+			margin-bottom: 12px;
+			font-size: 13px;
+		}
+
+		.tour-hero-c__name {
+			font-size: 76px;
+			line-height: 0.9;
+		}
+
+		.tour-hero-c__count {
+			display: none;
+		}
+
+		/* A photo that fails to load shows its alt text: not as stray words behind the bar and the name. */
+		.tour-hero-c__slide {
+			color: transparent;
+		}
+
+		.tour-hero-c__open {
+			position: absolute;
+			right: var(--page-gutter-wide);
+			bottom: 110px;
+			z-index: 4;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			height: 32px;
+			padding: 0 12px;
+			border-radius: var(--radius-pill);
+			background: var(--color-surface-glass-label);
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
+			color: var(--color-text-on-image);
+			font-size: 13px;
+			font-weight: var(--font-weight-semibold);
+			text-decoration: none;
+			cursor: zoom-in;
+		}
+
+		.tour-hero-c__open .ti {
+			font-size: 14px;
+		}
+
+		.tour-hero-c__open:hover {
+			background: var(--color-icon-button-on-photo);
+		}
+
+		/* Previous / next, just left of the count. */
+		.tour-hero-c__nav {
+			position: absolute;
+			right: calc(var(--page-gutter-wide) + 96px);
+			bottom: 108px;
+			z-index: 4;
+			display: flex;
+			gap: 8px;
+		}
+
+		.tour-hero-c__step {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 36px;
+			height: 36px;
+			padding: 0;
+			border: 0;
+			border-radius: 50%;
+			background: var(--color-surface-glass-dark);
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
+			color: var(--color-text-on-image);
+			font-size: 18px;
+			cursor: pointer;
+		}
+
+		.tour-hero-c__step:hover {
+			background: var(--color-icon-button-on-photo);
+		}
+
+		.tour-hero-c__open:focus-visible,
+		.tour-hero-c__step:focus-visible {
+			outline: 2px solid var(--color-text-on-image);
+			outline-offset: 2px;
+		}
+	}
+
+	/* Tablets: a size down, so the longest name keeps to the column. */
+	@media (min-width: 769px) and (max-width: 1024px) {
+		.tour-hero-c__title {
+			max-width: min(720px, calc(100% - 2 * var(--page-gutter-wide)));
+		}
+
+		.tour-hero-c__name {
+			font-size: 68px;
+		}
+	}
+
+	/* Tablets: a long name reaches the photo buttons, so it sits on its own line above them. */
+	@media (min-width: 769px) and (max-width: 1024px) and (min-height: 501px) {
+		.tour-hero-c__title {
+			bottom: 164px;
+		}
+	}
+
 	/* Arrival (board .ct-hero ctDrop): the photo pours down from under the bar, the name rises in.
 	   A clip, not a height change, so nothing below moves. */
-	@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+	@media (prefers-reduced-motion: no-preference) {
 		.tour-hero-c {
 			animation: tour-hero-pour 1s cubic-bezier(0.25, 0.7, 0.2, 1) backwards;
 		}
@@ -233,22 +448,106 @@ const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 </style>
 
 <script>
-	// The "1 / N" count follows the swipe.
+	import { openGallery } from '../../lib/open-gallery';
+
+	// The count (desktop) opens the full-screen gallery at the photo on show.
+	for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-hero-open]')) {
+		const track = link.closest('.tour-hero-c')?.querySelector<HTMLElement>('[data-hero-track]');
+		const open = (event: Event) => {
+			event.preventDefault();
+			openGallery(track ? Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) : 0, link);
+		};
+		link.setAttribute('role', 'button');
+		link.addEventListener('click', open);
+		link.addEventListener('keydown', (event) => {
+			if (event.key === ' ') open(event);
+		});
+	}
+
+	/** How long a button waits for a photo that isn't there yet before it scrolls anyway. */
+	const MAX_WAIT_MS = 800;
+
 	for (const track of document.querySelectorAll<HTMLElement>('[data-hero-track]')) {
-		const pos = track.parentElement?.querySelector<HTMLElement>('[data-hero-pos]');
-		if (!pos) continue;
+		const hero = track.closest<HTMLElement>('.tour-hero-c');
+		const pos = hero?.querySelector<HTMLElement>('[data-hero-pos]');
+		const openPos = hero?.querySelector<HTMLElement>('[data-hero-open-pos]');
+		if (!hero || !pos) continue;
+		const slides = [...track.querySelectorAll<HTMLImageElement>('img')];
+		const at = (): number => Math.min(slides.length - 1, Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+
+		/** Put back a photo the inline script took off, and fetch it now (it is about to be seen). */
+		const load = (index: number) => {
+			const img = slides[index];
+			if (!img?.dataset.src) return;
+			img.loading = 'eager';
+			if (img.dataset.srcset) img.srcset = img.dataset.srcset;
+			img.src = img.dataset.src;
+			delete img.dataset.src;
+			delete img.dataset.srcset;
+		};
+		const loadAround = () => {
+			for (const index of [at(), at() + 1, at() - 1]) load(index);
+		};
+
+		// The visitor turns to the hero: the next photo is fetched before they ask for it.
+		for (const type of ['pointerover', 'touchstart', 'focusin'] as const) {
+			hero.addEventListener(type, loadAround, { passive: true });
+		}
+
+		// Previous / next (desktop): one photo along, wrapping round.
+		let latest = 0;
+		let target: number | null = null;
+		for (const button of hero.querySelectorAll<HTMLButtonElement>('[data-hero-step]')) {
+			const destination = (): number => ((target ?? at()) + Number(button.dataset.heroStep) + slides.length) % slides.length;
+			/** The photo the button goes to, and those the strip passes on the way (wrapping round crosses them all). */
+			const loadWay = () => {
+				const [from, to] = [at(), destination()].sort((a, b) => a - b);
+				for (let index = from; index <= to; index += 1) load(index);
+			};
+			button.addEventListener('pointerenter', loadWay);
+			button.addEventListener('focus', loadWay);
+			button.addEventListener('click', async () => {
+				loadWay();
+				const next = destination();
+				const call = ++latest;
+				target = next;
+				const img = slides[next];
+				if (!img.complete) {
+					await Promise.race([img.decode().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS))]);
+				}
+				// A later press has moved the target on.
+				if (call !== latest) return;
+				const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+				track.scrollTo({ left: next * track.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+			});
+		}
+
+		// The "1 / N" count follows the swipe, and the photos either side of it are fetched.
 		let ticking = false;
+		let settle = 0;
 		track.addEventListener(
 			'scroll',
 			() => {
+				window.clearTimeout(settle);
+				// Once at rest the buttons count from where the strip is, not from the last press.
+				settle = window.setTimeout(() => (target = null), 150);
 				if (ticking) return;
 				ticking = true;
 				requestAnimationFrame(() => {
-					pos.textContent = String(Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + 1);
+					pos.textContent = String(at() + 1);
+					if (openPos) openPos.textContent = pos.textContent;
+					loadAround();
 					ticking = false;
 				});
 			},
 			{ passive: true },
 		);
+
+		// A window made narrower: phones swipe without a pointer passing over first, so every photo goes back.
+		window.matchMedia('(max-width: 768px)').addEventListener('change', (event) => {
+			if (event.matches) slides.forEach((_, index) => load(index));
+		});
+		// A reload can restore the strip part-way along.
+		if (at() > 0) loadAround();
 	}
 </script>

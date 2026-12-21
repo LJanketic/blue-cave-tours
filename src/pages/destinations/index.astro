@@ -4,9 +4,6 @@ export const prerender = true;
 import { pageTitle } from '../../config/site';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import PhotoHero from '../../components/ui/PhotoHero.astro';
-import Button from '../../components/ui/Button.astro';
-import DestinationFilters from '../../components/vue/DestinationFilters.vue';
-import DestinationsCatalog from '../../components/vue/DestinationsCatalog.vue';
 import { getAllDestinations, getDestinationPhoto, getToursForDestination } from '../../lib/destinations';
 import { toDestinationCardDTO } from '../../lib/cards';
 import { GALLERY_CARD_SIZE, toCardPhoto } from '../../data/tour-photos';
@@ -55,6 +52,7 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 	fontPreload
 	footerGap="56px"
 	compactHero
+	solidWide
 >
 	<main id="main">
 		<PhotoHero
@@ -63,12 +61,10 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 			eyebrow="Islands · Caves · Old towns"
 			title="Destinations"
 			lead="From Split's Riva to the outer islands, here's where our boats take you."
-			compact
-		>
-			<DestinationFilters client:idle />
-		</PhotoHero>
+			compactWide
+		/>
 
-		<!-- Compact 2.0, phones: region chips that stick under the bar, then the places by region. -->
+		<!-- Compact 2.0 (every width; DK_Destinations on desktop): region chips that stick under the bar, then the places by region. -->
 		<div class="destinations__anchor" data-dest-anchor aria-hidden="true"></div>
 		<div class="destinations__chips" data-sticky-top data-arrive="body">
 			<div class="destinations__chip-row" role="group" aria-label="Show a region">
@@ -90,20 +86,22 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 				regions.map((region) => (
 					<section class="destinations-m__reg" id={`dest-region-${region.id}`} data-dest-section={region.id} aria-labelledby={`dest-region-${region.id}-h`}>
 						<div class="destinations-m__head">
+							<div class="destinations-m__label">
 							<h2 id={`dest-region-${region.id}-h`} class="destinations-m__h display">{region.title}</h2>
 							{region.time && (
 								<span class="destinations-m__time">
 									<span aria-hidden="true">•</span> {region.time}
 								</span>
 							)}
+							</div>
 						</div>
 						<ul class="destinations-m__grid" role="list">
 							{region.places.map((place, i) => (
-								<li class:list={{ 'is-wide': i === 0 && region.places.length % 2 === 1 }}>
+								<li class:list={{ 'is-wide': i === 0 && region.places.length % 2 === 1, 'is-lone': region.places.length === 1 }}>
 									<a class="dq" href={`/destinations/${place.slug}/`}>
 										<span class="dq__img">
 											{place.photo ? (
-												<img src={cardPhotoSrc(place.photo)} srcset={place.photo.srcset} sizes={region.places.length % 2 === 1 && i === 0 ? '100vw' : '50vw'} alt="" loading="lazy" decoding="async" />
+												<img src={cardPhotoSrc(place.photo)} srcset={place.photo.srcset} sizes={region.places.length % 2 === 1 && i === 0 ? '(min-width: 769px) 540px, 100vw' : '(min-width: 769px) 260px, 50vw'} alt="" loading="lazy" decoding="async" />
 											) : (
 												<i class={`ti ti-${place.icon}`} aria-hidden="true" />
 											)}
@@ -136,64 +134,13 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 			</aside>
 		</div>
 
-		<div class="destinations">
-			<DestinationsCatalog client:visible destinations={cards} />
-
-			<aside class="destinations__also" aria-label="Browse tours instead">
-				<div>
-					<p class="destinations__also-title">Not sure where to go?</p>
-					<p class="destinations__also-text">Browse all tours and filter by type or duration instead.</p>
-				</div>
-				<Button href="/tours/" variant="secondary" size="sm" iconEnd="arrow-right">Browse tours</Button>
-			</aside>
-		</div>
 	</main>
 </SiteLayout>
 
 <style>
 	@layer pages {
-		.destinations {
-			max-width: var(--content-max);
-			margin: 0 auto;
-			padding: 0 var(--page-gutter);
-		}
-
-		/* board 04 .also-strip */
-		.destinations__also {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: center;
-			justify-content: space-between;
-			gap: var(--space-3);
-			margin-top: var(--space-2);
-			padding: 1rem 1.25rem;
-			border-radius: var(--radius-lg);
-			background: var(--color-background-secondary);
-		}
-
-		.destinations__also-title {
-			margin: 0 0 2px;
-			font-size: var(--font-size-base);
-			font-weight: var(--font-weight-medium);
-		}
-
-		.destinations__also-text {
-			margin: 0;
-			font-size: var(--font-size-base);
-			line-height: var(--line-height-relaxed);
-			color: var(--color-text-secondary);
-		}
-		/* ---------- Compact 2.0, phones (board DestinationsCompactD) ---------- */
-		.destinations__chips,
-		.destinations-m {
-			display: none;
-		}
-
-		@media (max-width: 768px) {
-			.destinations {
-				display: none;
-			}
-
+		/* ---------- Compact 2.0 (board DestinationsCompactD) at every width; Desktop 2.0 sizes follow ---------- */
+		@media all {
 			.destinations__chips {
 				position: sticky;
 				top: var(--site-header-height);
@@ -265,6 +212,11 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 				align-items: baseline;
 				gap: 4px var(--space-2);
 				margin-bottom: var(--space-3);
+			}
+
+			/* Phones: the name and time sit in the head's row; desktop makes this the sticky label column. */
+			.destinations-m__label {
+				display: contents;
 			}
 
 			.destinations-m__h {
@@ -415,12 +367,196 @@ if (!heroPhoto?.src) throw new Error('Destinations hero photo missing');
 				text-decoration: none;
 			}
 		}
+
+		/* ---------- Desktop 2.0 (board DK_Destinations' desktop block, 1280) ---------- */
+		@media (min-width: 769px) {
+			.destinations__chips {
+				padding: 20px 0 16px;
+			}
+
+			.destinations__chip-row {
+				gap: 10px;
+				max-width: var(--content-max-wide);
+				margin: 0 auto;
+				padding: 0 40px;
+				box-sizing: content-box;
+				flex-wrap: wrap;
+				overflow: visible;
+			}
+
+			.destinations__chip {
+				height: 40px;
+				padding: 0 18px;
+			}
+
+			.destinations-m {
+				max-width: var(--content-max-wide);
+				margin: 0 auto;
+				padding: 0 40px;
+				box-sizing: content-box;
+			}
+
+			/* Each region: the sticky name at the left, the cards at the right; a hairline between regions. */
+			.destinations-m__reg {
+				display: grid;
+				grid-template-columns: 240px minmax(0, 1fr);
+				gap: 40px;
+				margin-top: 0;
+				padding: 40px 0;
+				border-top: 1px solid var(--color-border-tertiary);
+				scroll-margin-top: calc(var(--site-header-height) + 72px);
+			}
+
+			.destinations-m__reg:first-child {
+				margin-top: 0;
+				border-top: 0;
+			}
+
+			.destinations-m__head {
+				display: block;
+				margin: 0;
+			}
+
+			.destinations-m__label {
+				position: sticky;
+				top: 150px;
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+			}
+
+			.destinations-m__h {
+				font-size: 30px;
+				line-height: 0.95;
+			}
+
+			.destinations-m__time {
+				font-size: 14px;
+				white-space: normal;
+			}
+
+			.destinations-m__grid {
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				gap: 28px 20px;
+			}
+
+			.dq__img {
+				aspect-ratio: auto;
+				height: 220px;
+				border-radius: 12px;
+			}
+
+			.dq__sub {
+				margin-top: 12px;
+			}
+
+			.dq__name {
+				font-size: 17px;
+			}
+
+			.dq__time,
+			.dq__count {
+				font-size: 13px;
+			}
+
+			/* The wide card: 2 × 2, the photo filling down to the small cards' bottom. */
+			.destinations-m__grid > li.is-wide {
+				grid-column: span 2;
+				grid-row: span 2;
+			}
+
+			.destinations-m__grid > li.is-wide .dq {
+				height: 100%;
+			}
+
+			.destinations-m__grid > li.is-wide .dq__img {
+				flex: 1 1 auto;
+				height: auto;
+				min-height: 220px;
+			}
+
+			/* A region's only place (Brač) keeps the normal card: the bento is for a featured place beside others. */
+			.destinations-m__grid > li.is-wide.is-lone {
+				grid-column: auto;
+				grid-row: auto;
+			}
+
+			.destinations-m__grid > li.is-wide.is-lone .dq__img {
+				flex: none;
+				height: 220px;
+			}
+
+			.destinations-m__grid > li.is-wide:not(.is-lone) .dq__name {
+				margin-top: 6px;
+				font-family: var(--font-display);
+				font-size: 30px;
+				font-weight: var(--font-weight-bold);
+				line-height: 1;
+				text-transform: uppercase;
+			}
+
+			/* "Can't pick one?": one horizontal band, the button on the right (as on home). */
+			.destinations-m__cta {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) auto;
+				align-items: center;
+				column-gap: 40px;
+				margin-top: 16px;
+				padding: 40px 48px;
+				border-radius: 20px;
+				text-align: left;
+			}
+
+			.destinations-m__cta > * {
+				grid-column: 1;
+			}
+
+			.destinations-m__cta-h {
+				font-size: 34px;
+			}
+
+			.destinations-m__cta-s {
+				margin: 10px 0 0;
+				font-size: 16px;
+			}
+
+			.destinations-m__cta .destinations-m__cta-btn {
+				grid-column: 2;
+				grid-row: 1 / span 3;
+				height: 54px;
+				padding: 0 32px;
+				font-size: 16px;
+			}
+		}
+
+		@media (min-width: 769px) and (max-width: 1024px) {
+			.destinations-m__reg {
+				grid-template-columns: 180px minmax(0, 1fr);
+				gap: 24px;
+			}
+
+			.destinations-m__grid {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+
+			.destinations-m__grid > li.is-wide {
+				grid-row: auto;
+			}
+		}
+
+		/* Short windows: nothing pins (the bar doesn't either). */
+		@media (min-width: 769px) and (max-height: 480px) {
+			.destinations__chips,
+			.destinations-m__label {
+				position: static;
+			}
+		}
 	}
 </style>
 
 
 <script>
-	// Region chips (phones): show one region, then bring the list's top under the stuck chips.
+	// Region chips (every width): show one region, then bring the list's top under the stuck chips.
 	const row = document.querySelector<HTMLElement>('.destinations__chip-row');
 	const anchor = document.querySelector<HTMLElement>('[data-dest-anchor]');
 	row?.addEventListener('click', (event) => {

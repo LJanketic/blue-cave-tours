@@ -193,16 +193,17 @@ test.describe('phone: tour page', () => {
 	});
 });
 
-test('desktop tour and destinations pages keep their photo gallery and hero', async ({ page }) => {
+// Desktop 2.0 (Dec 2026): desktop uses the Compact hero and region list too (tests/e2e/desktop-2.spec.ts has the sizes).
+test('desktop tour and destinations pages use the Compact hero and region list', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/tours/blue-cave-hvar-5-islands/');
-	await expect(page.locator('.tour-hero-c')).toBeHidden();
-	await expect(page.locator('.gallery-ui__hero')).toBeVisible();
-	await expect(page.locator('#site-header')).not.toHaveClass(/is-phone-photo/);
+	await expect(page.locator('.tour-hero-c')).toBeVisible();
+	await expect(page.locator('.gallery-ui__hero')).toBeHidden();
+	await expect(page.locator('#site-header')).toHaveClass(/is-phone-photo/);
 	await page.goto('/destinations/');
-	await expect(page.locator('.photo-hero__picture')).toBeVisible();
-	await expect(page.locator('.destinations__chips')).toBeHidden();
-	await expect(page.locator('.dest-results__grid')).toBeVisible();
+	await expect(page.locator('.photo-hero__picture')).toHaveCount(0);
+	await expect(page.locator('.destinations__chips')).toBeVisible();
+	await expect(page.locator('.destinations-m')).toBeVisible();
 });
 
 test.describe('phone: home, About, FAQ', () => {
@@ -212,8 +213,9 @@ test.describe('phone: home, About, FAQ', () => {
 		await page.goto('/');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 		await expect(page.locator('.home-m__strip')).toBeVisible();
-		await expect(page.locator('.home-hero__photos')).toBeHidden();
-		expect(await page.locator('.home-hero').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+		// The carousel is gone (Desktop 2.0): the h1 is visually hidden; the band shows the title.
+		await expect(page.locator('.home-hero')).toHaveCount(0);
+		expect(await page.locator('h1').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
 		const chips = page.locator('[data-home-chips]');
 		await expect(chips).toBeVisible();
 		const tiles = page.locator('.home-m__row--tours > a:visible');
@@ -389,12 +391,13 @@ test.describe('phone: menu keyboard, motion, layout shift', () => {
 	});
 });
 
-test('desktop wordmark reads "Hello Blue Cave" on one line, with a normal space', async ({ page }) => {
+test('desktop wordmark: "Hello" over "Blue Cave" in display type, read as one name', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/faq/');
 	const logo = page.locator('.site-header__logo');
-	await expect(logo).toHaveText('Hello Blue Cave');
-	// The word spans are display: contents on desktop, so the flex gap can't open between them (QA 14 Dec).
-	const [hello, rest] = await logo.locator('.site-header__word').evaluateAll((els) => els.map((el) => getComputedStyle(el).display));
-	expect([hello, rest]).toEqual(['contents', 'contents']);
+	// A normal space between the words, so the accessible name reads as one phrase (QA 14 Dec).
+	await expect(logo).toHaveAccessibleName('Hello Blue Cave');
+	// Desktop 2.0 (board DK_* .ct-bar): two lines, like the phone wordmark.
+	const [hello, rest] = await logo.locator('.site-header__word').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+	expect(rest).toBeGreaterThan(hello);
 });

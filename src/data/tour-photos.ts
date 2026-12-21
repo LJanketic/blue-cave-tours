@@ -110,7 +110,7 @@ export const GALLERY_PHOTO_SIZE: GalleryImageSize = {
 	widths: [160, 240, 400, 800, 1200, 1600],
 	sizes: '80px', // unused directly — sizes is hardcoded per <img> instead, since the same photo renders in two different boxes depending on template
 };
-/** Matches the tour/destination card grids (ToursCatalog.vue / DestinationsCatalog.vue). */
+/** Matches the tour/destination card grids (ToursCatalog.vue). */
 export const GALLERY_CARD_SIZE: GalleryImageSize = {
 	// 600 serves phones (88vw ≈ 340px at 1.75–2x) without jumping to the 800 file.
 	widths: [400, 600, 800],

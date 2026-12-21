@@ -1,14 +1,16 @@
 ---
 /**
- * Compact 2.0 motion on phones (boards TourCompactD, DestDetailCompactH,
- * DestinationsCompactD, AboutCompact, FaqsCompact). Phones only, and none
- * with "reduce motion". Transform and opacity only, so nothing shifts layout.
+ * Compact 2.0 motion (boards TourCompactD, DestDetailCompactH,
+ * DestinationsCompactD, AboutCompact, FaqsCompact; DK_* on desktop). Every
+ * width since Desktop 2.0 (the name is historical), and none with "reduce
+ * motion". Transform and opacity only, so nothing shifts layout.
  *
  * - Arrival: `data-arrive="head"` rises in first, `data-arrive="body"` after
  *   the hero has poured in (the boards' ctRise, .1 s and .55 s).
  * - Reveal: the children of `data-reveal` that start below the screen fade up
  *   as they scroll in (board .ct-body > *). What is on screen at load is
- *   never hidden. A `display: contents` child counts as its own children.
+ *   never hidden. A `display: contents` child, or one marked
+ *   `data-reveal-into`, counts as its own children.
  * - Leaving by the bar's Back button: the page fades to white, then goes
  *   (board .ct-leave-ov; 480 ms with the sea rise, 300 ms without).
  *
@@ -19,9 +21,9 @@
 <div class="phone-leave" aria-hidden="true"></div>
 
 <script>
-	const phone = window.matchMedia('(max-width: 768px)');
+	// Every width since Desktop 2.0 (the DK_* boards move the same way).
 	const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-	const moving = () => phone.matches && !calm.matches;
+	const moving = () => !calm.matches;
 
 	// Reveal on scroll.
 	if (moving() && 'IntersectionObserver' in window) {
@@ -29,7 +31,8 @@
 		const add = (el: Element) => {
 			if (!(el instanceof HTMLElement)) return;
 			const style = getComputedStyle(el);
-			if (style.display === 'contents') {
+			// display: contents, or a column that opts in (the tour page's main column on desktop): its children.
+			if (style.display === 'contents' || el.hasAttribute('data-reveal-into')) {
 				for (const child of el.children) add(child);
 				return;
 			}
@@ -103,7 +106,7 @@
 			display: none;
 		}
 
-		@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+		@media (prefers-reduced-motion: no-preference) {
 			[data-arrive='head'] {
 				animation: pm-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s backwards;
 			}
