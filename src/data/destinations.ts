@@ -504,7 +504,7 @@ export const destinations: Destination[] = [
 		bestTimeNote: `Runs on request ${seasonLabel()}: group dates and times on request, private timing arranged with you.`,
 		geo: [
 			{ label: 'Distance from Split', value: '~220 km by sea (via Hvar & Korčula)' },
-			{ label: 'Travel time', value: '~10 hours, one-way' },
+			{ label: 'Travel time', value: '~9 hours, one-way' },
 			{ label: 'Region', value: 'Dubrovnik-Neretva' },
 			{ label: 'How we get there', value: 'Speedboat, one-way' },
 		],
