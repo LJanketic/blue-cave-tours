@@ -73,6 +73,24 @@ test.describe('phone accessibility', () => {
 		});
 	}
 
+	// The wordmark hides over the photo, but keyboard focus must never land on an invisible link (21 Dec).
+	for (const route of ['/', '/tours/blue-cave-hvar-5-islands/']) {
+		test(`wordmark over the photo shows when it has keyboard focus: ${route}`, async ({ page, browserName }) => {
+			test.skip(browserName === 'webkit', 'Safari skips links on Tab by default');
+			await page.goto(route);
+			const header = page.locator('#site-header');
+			await expect(header).toHaveClass(/on-photo/);
+			const logo = page.locator('.site-header__logo');
+			await expect(logo).toHaveCSS('opacity', '0');
+			for (let i = 0; i < 5 && !(await logo.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+			await expect(logo).toBeFocused();
+			await expect(logo).toHaveCSS('opacity', '1');
+			// Focus moves on: it hides again over the photo.
+			await page.keyboard.press('Tab');
+			await expect(logo).toHaveCSS('opacity', '0');
+		});
+	}
+
 	test('destination gallery: three thumbnails, "+N" on the last, dots in the viewer', async ({ page }) => {
 		await page.goto('/destinations/blue-cave/');
 		const hero = page.locator('.gallery-ui--compact .gallery-ui__hero');
