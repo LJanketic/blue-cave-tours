@@ -301,7 +301,7 @@ onUnmounted(() => clearInterval(clock));
 			<p v-if="submitError" class="flow__error" role="alert">{{ submitError }}</p>
 			<p class="flow__policy">
 				<i class="ti ti-shield-check" aria-hidden="true"></i>
-				No payment now. Private experiences have <a :href="cancellationHref">their own cancellation terms</a>.
+				No payment now. See the <a :href="cancellationHref">cancellation terms for private experiences</a>.
 			</p>
 		</div>
 	</form>

@@ -553,7 +553,7 @@ export const tours: TourDetail[] = [
 		title: 'Split Sunset Cruise',
 		seoHeadings: { about: 'About the Split sunset cruise', itinerary: 'Cruise itinerary — along the Split coast from ACI Marina to Kašjuni', faq: 'Questions about the sunset cruise' },
 		tagline: '1.5 hours · Split coast at sunset',
-		shortDescription: `An evening boat cruise from Split’s Riva along the coast from ACI Marina to Kašjuni, with a 30-minute swim stop, timed to the sunset. Up to ${maxGuestsFor(SUNSET_SLUG)} guests, or the whole boat privately.`,
+		shortDescription: `An evening boat cruise from Split’s Riva along the coast from ACI Marina to Kašjuni, with a 30-minute swim stop, timed to the sunset. Group or private.`,
 		availability: `Every day, ${seasonRangeLabel(SUNSET_SEASON.start, SUNSET_SEASON.end)}`,
 		scheduleLabel: 'Evening: about 1.5 hours, timed to the sunset',
 		departure: 'Between 18:00 and 19:00, depending on the date',

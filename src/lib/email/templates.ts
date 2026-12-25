@@ -352,7 +352,7 @@ export function charterQuoteEmail(booking: Booking, note: string, payUrl: string
 			paragraph('Your private experience is booked once it is paid. Until then we hold nothing, so please pay before the quote expires.') +
 			button +
 			paragraph(`If the button doesn't work, open this link: <a href="${escapeHtml(payUrl)}" style="color:${LINK_COLOR}">${escapeHtml(payUrl)}</a>`) +
-			paragraph(`Private experiences follow their own cancellation terms: <a href="${escapeHtml(policyUrl)}" style="color:${LINK_COLOR}">cancellation policy, section 3</a>.`) +
+			paragraph(`Cancellation terms for private experiences: <a href="${escapeHtml(policyUrl)}" style="color:${LINK_COLOR}">cancellation policy, section 3</a>.`) +
 			paragraph(`Questions or changes? Just reply to this email, or call ${escapeHtml(SITE_PHONE_DISPLAY)}.`),
 		{ title: subject },
 	);
@@ -370,7 +370,7 @@ export function charterQuoteEmail(booking: Booking, note: string, payUrl: string
 		'',
 		`Review and pay: ${payUrl}`,
 		'',
-		`Private experiences follow their own cancellation terms: ${policyUrl}`,
+		`Cancellation terms for private experiences: ${policyUrl}`,
 		'',
 		`Questions or changes? Just reply to this email, or call ${SITE_PHONE_DISPLAY}.`,
 		'',

@@ -60,15 +60,15 @@ export const ABOUT = {
 		},
 		{
 			year: '2022',
-			title: 'Private experiences & cabin boat',
+			title: 'Private experiences',
 			description:
-				'We added flexible private days and a luxury cabin option for families who wanted shade and comfort on longer open-sea legs.',
+				'We added flexible private days, so families and groups can set their own route and pace.',
 		},
 		{
 			year: '2025',
-			title: 'Seven tours, one harbour',
+			title: 'Half days, full days, one harbour',
 			description:
-				'Today we run seven tours from Split, from half-day lagoon escapes to full-day island-hopping, still with local skippers on every departure.',
+				'Today we run tours from Split, from half-day lagoon escapes to full-day island-hopping, still with local skippers on every departure.',
 		},
 	] satisfies TimelineEvent[],
 	values: [
